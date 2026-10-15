@@ -169,8 +169,8 @@ tty.print("hi, " + (args[0] if args else "world"))
 
 - `threading` —— 起一个后台线程,**里面照常写同步代码**,`time.sleep` 之类想在哪停就在
   哪停,哪怕是在层层嵌套的函数深处。适合把现成的代码丢到后台。
-- `jasyncio` —— 协程,用 `async def` / `await` 明确标出会挂起的地方。适合并发流程写得
-  清清楚楚。
+- `asyncio` —— 协程(CPython 3.12 的 asyncio),用 `async def` / `await` 明确标出会挂起的
+  地方。适合并发流程写得清清楚楚。
 
 两者由同一个调度器轮转,可以混用。细节和取舍见《MicroPython 编程指南》的
 「线程和协程,该用哪个?」一节。

@@ -168,8 +168,8 @@ Two routes, both fine:
 
 - `threading` — spin up a background thread and **write ordinary synchronous code inside it**. `time.sleep` and the like can stop
   wherever you want, even deep inside nested functions. Good for dropping existing code into the background.
-- `jasyncio` — coroutines, with `async def` / `await` marking exactly where you suspend. Good for making a concurrent flow
-  read clearly.
+- `asyncio` — coroutines (CPython 3.12's asyncio), with `async def` / `await` marking exactly where you suspend. Good for
+  making a concurrent flow read clearly.
 
 The same scheduler rotates both, and you can mix them. For the details and the trade-offs, see the section
 "Threads or coroutines, which should I use?" in the MicroPython Programming Guide.

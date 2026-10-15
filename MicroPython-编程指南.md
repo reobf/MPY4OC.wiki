@@ -69,12 +69,12 @@ list/dict/set/tuple、函数/闭包/类/继承/装饰器、生成器(`yield`/`se
   切片、`del ba[i]`、`append`/`extend`/`pop`/`clear`/`copy`/`decode`/`hex`;`== ` 能和 `bytes`
   跨类型比较。
 
-### 可用的标准库模块(24 个)
+### 可用的标准库模块(26 个)
 
 ```
-_thread   binascii  cmath     collections  deflate  functools  gc       hashlib  heapq
-io        jasyncio  json      machine      math     micropython  os     pickle   random
-re        struct    sys       threading    time     traceback
+_thread   asyncio   binascii  cmath        collections  deflate   functools  gc       hashlib
+heapq     io        json      machine      math         micropython  os     pickle   random
+re        struct    subprocess  sys        threading    time      tkinter    traceback
 ```
 
 多数模块和标准 MicroPython 行为一致。`re` 比官方 tiny-re 更强(支持 `{n,m}` 量词、
@@ -103,47 +103,30 @@ VM 里"中断"就是调度器本身,所以语义是精确的——IRQ 关闭期�
 `heap_unlock` / `mem_info` 存在但**什么也不做**:这个虚拟机跑在 Java 上,没有可以锁的
 解释器堆。
 
-下面两个是**和你熟悉的标准库有实质区别**的,单独说清楚。
+下面几个值得单独说清楚。
 
-#### `jasyncio` —— 不是标准 asyncio,要按它的规则来
+#### `asyncio` 和 `threading` —— 就是 CPython 3.12 的那一套
 
-这是本项目自己的协程运行时,**不是** CPython 的 `asyncio`,也不是 MicroPython 的
-`uasyncio`。API 名字大多眼熟,但调度是嵌入宿主按 tick 的 ops 预算驱动的,有几个关键区别:
+`asyncio` 是 CPython 3.12 的 asyncio 去掉 I/O:事件循环、`Task`/`Future`、取消、`gather` /
+`wait` / `wait_for` / `timeout`、`Lock` / `Event` / `Condition` / `Semaphore` / `Queue`、
+`to_thread` / `run_in_executor`、`call_soon_threadsafe` / `run_coroutine_threadsafe`,语义都按
+CPython 来,代码照 CPython 的写法写就行。几点说明:
 
-- **导入名就叫 `jasyncio`**(不是 `asyncio`):`import jasyncio`。
-- **有的东西**:`run(coro)`、`create_task(coro)`、`gather(*aws, return_exceptions=False)`、
-  `wait(aws, timeout=, return_when=)`、`wait_for(aw, 秒)` / `wait_for_ms`、
-  `sleep(s)` / `sleep_ms(ms)`、`to_thread(func, ...)`、`current_task()`、
-  `Future`、`Task`、`Event`、`Lock`、`Loop`、`get_event_loop()` / `new_event_loop()` /
-  `set_event_loop()`、`CancelledError` / `InvalidStateError` / `TimeoutError`。
-- **`create_task` 给你的是 `Task` 对象**,可以 `t.done()` 看跑完没、`t.cancel()` 取消、
-  `t.cancelled()` 看是不是被取消的、`await t` 拿返回值。取消是协作式的:标记打上后,
-  等这个协程下次挂起时,`CancelledError` 会从它挂起的那一行抛出来,所以你可以用
-  `try / except CancelledError` 做收尾。
-- **调度是协作式轮转的**:每次 `run()` 都有**自己私有的协程池**(`create_task` 出来的
-  任务加入调用者所在的池;在主程序或线程里直接 `create_task` 则进一个公共的默认池)。
-  池内轮到某个协程时,它一直跑到自己 `await`(或跑完)才轮下一个;整个池子对 VM 来说
-  是**一个**调度单元。**没有抢占**——一个死循环协程不会被强行打断,但会把这一 tick
-  它所在池子分到的预算烧光。
-- **`sleep_ms(ms)` 用真实墙钟时间**(`System.currentTimeMillis`),但**只在 VM 活着、
-  正被驱动时才走**:存档静置期间流逝的时间**不算**——读档时每个计时器的基准会重置成
-  「还剩多少」。所以 `sleep(5)` 存档退出再读档,不会因为你离开了一小时就立刻醒。
-- `run()` 把顶层协程跑到完成并返回它的结果;`gather` 并发跑一组、按顺序收结果;
-  `to_thread` 把一个同步阻塞函数当独立任务(线程式)调度、返回一个 awaitable。
-- **`run()` 可以多开**:主程序一个、每个线程里各一个都行——每次 `run()` 是独立的
-  事件循环(独立协程池),互不干扰。协程**里面**调 `run()` 仍然是错误
-  (`RuntimeError`),和 asyncio 一样。
-- **`run()` 返回时,这个循环里还没跑完的任务会被取消**(和 CPython 的 `asyncio.run`
-  一样):每个被取消的任务会在它挂起的位置收到 `CancelledError`,`except`/`finally`
-  有机会收尾,然后 `run()` 才返回。想让任务活得比 `run()` 长,把它交给线程。
-- **线程和协程池在同一个 VM 任务池里,但地位不同**:`threading.Thread` / `to_thread`
-  的每个线程是池里**独立的**任务,在预算边界自由交错;而一组协程(一次 `run` 或
-  默认池)整体才占一个位置。写代码的方式也不一样,见下面这一节。
-- **同一个池里的协程看不到对方的中间状态**:切换只发生在 `await` 处,而且整组协程
-  是一个调度单元——哪怕组里某个协程在两次 `await` 之间被预算打断或者去做了组件调用,
-  暂停的是**整个组**,组里别的协程照样插不进来。这是结构保证,不看运气。
-  (**线程**没有这个保证,线程随时可能看到别人做了一半——这正是线程的语义;
-  跨 `run()` 的两组协程之间也一样,互相像线程。)
+- `asyncio.run(coro)` 在**调用它的线程里**跑事件循环(每个线程最多一个;主程序和各线程可以
+  各开一个,互不相干)。它返回时取消还没跑完的任务:每个任务在挂起处收到 `CancelledError`,
+  `except` / `finally` 有机会收尾。协程里面再调 `run()` 是 `RuntimeError`,和 CPython 一样。
+- **没有的东西**:流(`open_connection` / `start_server`)、子进程、`TaskGroup` 和
+  `Barrier`(没有 `ExceptionGroup`)、`contextvars`(`context=` 参数接受但忽略)。联网用
+  MPYOS 的 `requests` / `socket`。
+- 事件循环没事可做时(等定时器,或等别的线程交活)就**停摆**,一条指令也不花;
+  `call_soon_threadsafe` / `run_coroutine_threadsafe` 会把它叫醒。
+- **旧的 `jasyncio` 模块已移除**,`import jasyncio` 会报 `ImportError`——把名字改成
+  `asyncio` 即可。
+
+`threading` 也是 CPython 3.12 的:`Thread`(`Thread-N (目标函数名)` 命名、守护属性继承、
+`join(timeout)`)、`Lock` / `RLock` / `Condition` / `Event` / `Semaphore` /
+`BoundedSemaphore` / `Barrier` / `Timer`,报错文字和 CPython 相同。等锁、`join`、睡眠都是
+真正的等待:线程停摆,不占预算,被释放、到期或被叫醒才继续。
 
 #### 线程和协程,该用哪个?——有栈 vs 无栈
 
@@ -166,13 +149,13 @@ threading.Thread(target=worker).start()
 `worker → middle → deep` 三层普通函数,`deep` 里一睡,**整条栈原样保留**,轮到它时从
 那一行继续。你不需要为了"可能会挂起"去改函数签名。
 
-**`jasyncio` 的协程是「无栈」的**:只有 `async def` 里的 `await` 才是挂起点。挂起能力
+**`asyncio` 的协程是「无栈」的**:只有 `async def` 里的 `await` 才是挂起点。挂起能力
 **不会穿透普通函数**——想让深层代码挂起,从它到协程之间的每一层都得是 `async def`,
 每一层都得写 `await`。这就是常说的「函数染色」:
 
 ```python
 async def deep():      # 每一层都必须 async
-    await jasyncio.sleep(0.5)
+    await asyncio.sleep(0.5)
 async def middle(): await deep()      # 每一层都必须 await
 async def worker(): await middle()
 ```
@@ -181,7 +164,7 @@ async def worker(): await middle()
 
 - 要把**现成的同步代码**(库函数、层层调用的业务逻辑)放进后台跑 —— 用 `threading`,
   不用改造调用链。
-- 要写**明确的并发流程**,希望"哪里会挂起"在代码里一眼看得见 —— 用 `jasyncio`,
+- 要写**明确的并发流程**,希望"哪里会挂起"在代码里一眼看得见 —— 用 `asyncio`,
   `await` 就是标记。
 - 两者可以混用:线程里可以再开 `run()`,协程里可以 `to_thread`。
 
@@ -193,17 +176,17 @@ async def worker(): await middle()
 简单场景:
 
 ```python
-import jasyncio
+import asyncio
 
 async def worker(n):
-    await jasyncio.sleep(0.5)
+    await asyncio.sleep(0.5)
     return n * 2
 
 async def main():
-    results = await jasyncio.gather(worker(1), worker(2), worker(3))
+    results = await asyncio.gather(worker(1), worker(2), worker(3))
     print(results)          # [2, 4, 6]
 
-jasyncio.run(main())
+asyncio.run(main())
 ```
 
 #### `pickle` —— 私有格式,和 CPython 不通用
@@ -524,10 +507,12 @@ if sig is not None:
 - **有可运行的后台任务时**:按**席位均分**——n 个可运行任务各占一席,主程序也只占
   **一席**(共 n+1 席)。主程序不再有特权:两个忙碌的线程在跑,你的主脚本就只拿
   约三分之一。任务没用完的部分会漏给主程序接着用;正在睡眠的任务不占席。
-- **一席是什么**:每个线程各是一席;**一组协程(一次 `run` 或默认池)整体一席**,
-  组内再由组的调度器在协程之间轮转。
-- **`jasyncio.run(coro)` 阻塞等待时**:主程序卡在等这个循环,于是**整份预算都拿去
-  推进后台任务**,直到它出结果,再把结果交回主程序继续。
+- **一席是什么**:每个线程各是一席;`asyncio` 的事件循环在调用 `asyncio.run()` 的那个
+  线程里转,它的协程合起来就是那一席。**正在等待的线程不占席**——睡眠、等锁、等信号、
+  空闲的事件循环都算等待,等待中一条指令也不花;一台电脑的线程全在等时,这一 tick 的
+  VM 整个跳过,预算照样攒进银行。
+- **主程序里 `asyncio.run(coro)` 时**:协程就是主程序这一席在跑;循环空闲(等定时器,
+  或等别的线程 `call_soon_threadsafe` 交活)时主程序停摆,预算全给其他线程。
 
 想查还剩多少:
 
@@ -603,7 +588,7 @@ mpy 处理器有两个执行模型,对应四种物品(CPU / APU 各有同步、�
 
 - `time.sleep` / `time.ticks_ms` / `time.time` 走**服务器 tick 时钟**(`computer.uptime`),
   存档、区块卸载、关服期间它不走;
-- `jasyncio.sleep` 和协程池的计时按「剩余毫秒」记账,只在 VM 真正被驱动时递减。
+- `asyncio.sleep`、`threading` 的各种超时、Tk 的 `after` 也都走这同一个时钟,存档期间同样不走。
 
 所以 `time.sleep(5)` 睡到一半存档退出、一小时后回来,它会继续睡完剩下的部分——
 既不会立刻醒,也不会白白多等。**不要**试图用 sleep 计量真实世界的时间。

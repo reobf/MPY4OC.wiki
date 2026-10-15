@@ -87,12 +87,12 @@ Three key differences to keep in mind up front:
   `ba[0]=90`, slicing, `del ba[i]`, `append`/`extend`/`pop`/`clear`/`copy`/`decode`/`hex`;
   `== ` can compare across types with `bytes`.
 
-### Available standard library modules (24)
+### Available standard library modules (26)
 
 ```
-_thread   binascii  cmath     collections  deflate  functools  gc       hashlib  heapq
-io        jasyncio  json      machine      math     micropython  os     pickle   random
-re        struct    sys       threading    time     traceback
+_thread   asyncio   binascii  cmath        collections  deflate   functools  gc       hashlib
+heapq     io        json      machine      math         micropython  os     pickle   random
+re        struct    subprocess  sys        threading    time      tkinter    traceback
 ```
 
 Most modules behave the same as standard MicroPython. `re` is more capable than the
@@ -129,64 +129,35 @@ full it raises `RuntimeError: schedule queue full` (which gives you backpressure
 production outruns consumption). `heap_lock` / `heap_unlock` / `mem_info` exist but **do
 nothing**: this VM runs on Java, and there is no interpreter heap to lock.
 
-The following two **differ substantively from the standard library modules you know**, so
-they get their own sections.
+A few deserve a section of their own.
 
-#### `jasyncio` — not standard asyncio; play by its rules
+#### `asyncio` and `threading` — CPython 3.12's own
 
-This is the project's own coroutine runtime. It is **not** CPython's `asyncio`, and it is
-not MicroPython's `uasyncio` either. Most of the API names will look familiar, but
-scheduling is driven by the host's per-tick ops budget, and there are several key
-differences:
+`asyncio` is CPython 3.12's asyncio without the I/O: the event loop, `Task`/`Future`,
+cancellation, `gather` / `wait` / `wait_for` / `timeout`, `Lock` / `Event` / `Condition` /
+`Semaphore` / `Queue`, `to_thread` / `run_in_executor`, `call_soon_threadsafe` /
+`run_coroutine_threadsafe`, all with CPython's semantics, so write the code as you would for
+CPython. A few notes:
 
-- **The import name is literally `jasyncio`** (not `asyncio`): `import jasyncio`.
-- **What it has**: `run(coro)`, `create_task(coro)`, `gather(*aws, return_exceptions=False)`,
-  `wait(aws, timeout=, return_when=)`, `wait_for(aw, seconds)` / `wait_for_ms`,
-  `sleep(s)` / `sleep_ms(ms)`, `to_thread(func, ...)`, `current_task()`,
-  `Future`, `Task`, `Event`, `Lock`, `Loop`, `get_event_loop()` / `new_event_loop()` /
-  `set_event_loop()`, `CancelledError` / `InvalidStateError` / `TimeoutError`.
-- **`create_task` gives you a `Task` object**: you can call `t.done()` to see whether it has
-  finished, `t.cancel()` to cancel it, `t.cancelled()` to see whether it was cancelled, and
-  `await t` to get its return value. Cancellation is cooperative: once the flag is set,
-  `CancelledError` is raised at the line where the coroutine next suspends, so you can use
-  `try / except CancelledError` to clean up.
-- **Scheduling is cooperative round-robin**: every `run()` has **its own private coroutine
-  pool** (tasks created by `create_task` join the pool of whoever called it; calling
-  `create_task` directly in the main program or in a thread puts the task into a shared
-  default pool). When a coroutine's turn comes within a pool, it runs until it `await`s (or
-  finishes) before the next one gets a turn; to the VM, the whole pool is **one** scheduling
-  unit. **There is no preemption** — a coroutine stuck in an infinite loop will not be
-  forcibly interrupted, but it will burn through the budget its pool was allotted for that
-  tick.
-- **`sleep_ms(ms)` uses real wall-clock time** (`System.currentTimeMillis`), but **only
-  advances while the VM is alive and being driven**: time that passes while the world sits
-  in a save file **does not count** — on loading a save, each timer's baseline is reset to
-  "how much is left". So a `sleep(5)` across a save-and-quit will not wake up immediately
-  just because you were away for an hour.
-- `run()` runs the top-level coroutine to completion and returns its result; `gather` runs a
-  group concurrently and collects the results in order; `to_thread` schedules a synchronous
-  blocking function as an independent (thread-style) task and returns an awaitable.
-- **You can have several `run()`s going**: one in the main program and one in each thread is
-  fine — each `run()` is an independent event loop (with an independent coroutine pool), and
-  they do not interfere with each other. Calling `run()` from **inside** a coroutine is still
-  an error (`RuntimeError`), just as in asyncio.
-- **When `run()` returns, any tasks in that loop that have not finished are cancelled** (the
-  same as CPython's `asyncio.run`): each cancelled task receives a `CancelledError` at the
-  point where it was suspended, `except`/`finally` get a chance to clean up, and only then
-  does `run()` return. If you want a task to outlive `run()`, hand it to a thread.
-- **Threads and coroutine pools live in the same VM task pool, but they are not equals**:
-  each `threading.Thread` / `to_thread` thread is an **independent** task in the pool and
-  interleaves freely at budget boundaries; a group of coroutines (one `run`, or the default
-  pool) collectively occupies a single slot. The way you write the code differs too — see
-  the next section.
-- **Coroutines in the same pool never see each other's intermediate state**: switching only
-  happens at `await`, and the whole group of coroutines is one scheduling unit — even if one
-  coroutine in the group is interrupted by the budget between two `await`s, or goes off to
-  make a component call, what is paused is the **entire group**, and the other coroutines in
-  it still cannot slip in. This is a structural guarantee, not a matter of luck.
-  (**Threads** have no such guarantee; a thread may see someone else's work half-done at any
-  moment — that is exactly what thread semantics mean. The same goes for two coroutine
-  groups belonging to different `run()`s: to each other they behave like threads.)
+- `asyncio.run(coro)` runs the event loop **in the calling thread** (at most one per thread;
+  the main program and each thread may run one of their own, independently). When it
+  returns, the tasks still pending are cancelled: each receives a `CancelledError` where it
+  was suspended, and `except` / `finally` get their chance to clean up. Calling `run()` from
+  inside a coroutine is a `RuntimeError`, as in CPython.
+- **Not there**: streams (`open_connection` / `start_server`), subprocesses, `TaskGroup` and
+  `Barrier` (no `ExceptionGroup`), `contextvars` (`context=` is accepted and ignored). For
+  the network, use MPYOS's `requests` / `socket`.
+- An event loop with nothing to do (waiting for a timer, or for another thread to hand it
+  work) **stands still** and spends no instruction; `call_soon_threadsafe` /
+  `run_coroutine_threadsafe` wake it.
+- **The old `jasyncio` module is gone**: `import jasyncio` raises `ImportError`; rename it
+  to `asyncio`.
+
+`threading` is CPython 3.12's as well: `Thread` (named `Thread-N (target)`, daemon status
+inherited, `join(timeout)`), `Lock` / `RLock` / `Condition` / `Event` / `Semaphore` /
+`BoundedSemaphore` / `Barrier` / `Timer`, with CPython's error messages. Waiting for a lock,
+a `join` or a sleep is a real wait: the thread stands still, holds no budget, and goes on
+when released, due or woken.
 
 #### Threads or coroutines — which should you use? Stackful vs stackless
 
@@ -211,7 +182,7 @@ Three levels of ordinary functions, `worker → middle → deep`; when `deep` sl
 whole stack is preserved as-is**, and when its turn comes round it continues from that line.
 You do not have to change a function's signature just because it "might suspend".
 
-**`jasyncio` coroutines are "stackless"**: only an `await` inside an `async def` is a
+**`asyncio` coroutines are "stackless"**: only an `await` inside an `async def` is a
 suspension point. The ability to suspend **does not propagate through ordinary functions** —
 if you want deeply nested code to suspend, every layer between it and the coroutine must be
 an `async def`, and every layer must `await`. This is what is usually called "function
@@ -219,7 +190,7 @@ colouring":
 
 ```python
 async def deep():      # every layer must be async
-    await jasyncio.sleep(0.5)
+    await asyncio.sleep(0.5)
 async def middle(): await deep()      # every layer must await
 async def worker(): await middle()
 ```
@@ -229,7 +200,7 @@ Which to pick:
 - To put **existing synchronous code** (library functions, business logic with layers of
   calls) into the background — use `threading`; no need to rework the call chain.
 - To write an **explicit concurrency flow**, where you want "where it can suspend" to be
-  visible at a glance in the code — use `jasyncio`; `await` is that marker.
+  visible at a glance in the code — use `asyncio`; `await` is that marker.
 - The two can be mixed: a thread can start its own `run()`, and a coroutine can use
   `to_thread`.
 
@@ -242,17 +213,17 @@ Which to pick:
 A simple case:
 
 ```python
-import jasyncio
+import asyncio
 
 async def worker(n):
-    await jasyncio.sleep(0.5)
+    await asyncio.sleep(0.5)
     return n * 2
 
 async def main():
-    results = await jasyncio.gather(worker(1), worker(2), worker(3))
+    results = await asyncio.gather(worker(1), worker(2), worker(3))
     print(results)          # [2, 4, 6]
 
-jasyncio.run(main())
+asyncio.run(main())
 ```
 
 #### `pickle` — a private format, not interchangeable with CPython
@@ -606,12 +577,15 @@ divided inside the VM like this:
   seats in total). The main program no longer has any privilege: with two busy threads
   running, your main script gets only about a third. Whatever a task does not use spills over
   to the main program to continue using; sleeping tasks do not occupy a seat.
-- **What counts as a seat**: each thread is one seat; **a group of coroutines (one `run`, or
-  the default pool) is one seat collectively**, and within the group the group's scheduler
-  rotates among the coroutines.
-- **While `jasyncio.run(coro)` is blocking**: the main program is stuck waiting on that loop,
-  so **the entire budget goes into advancing the background tasks** until it produces a
-  result, which is then handed back to the main program to continue.
+- **What counts as a seat**: each thread is one seat; an `asyncio` event loop runs in the
+  thread that called `asyncio.run()`, and its coroutines together are that seat. **A waiting
+  thread holds no seat**: a sleep, a lock, a signal wait or an idle event loop is a wait, and
+  a wait spends no instruction at all; when every thread of a computer is waiting, the VM
+  skips the tick entirely and the allowance still goes into the bank.
+- **While the main program runs `asyncio.run(coro)`**: the coroutines run on the main
+  program's own seat; whenever the loop is idle (waiting for a timer, or for another thread
+  to hand it work with `call_soon_threadsafe`) the main program stands still and the whole
+  budget goes to the other threads.
 
 To check how much is left:
 
@@ -703,8 +677,8 @@ game: a long task that was half-finished will run to completion after the save i
 - `time.sleep` / `time.ticks_ms` / `time.time` run off the **server tick clock**
   (`computer.uptime`), which does not advance while saved, while the chunk is unloaded, or
   while the server is down;
-- `jasyncio.sleep` and the coroutine pool's timers are accounted for in "milliseconds
-  remaining" and only decrement while the VM is actually being driven.
+- `asyncio.sleep`, the timeouts in `threading` and Tk's `after` run off that same clock, and
+  likewise do not advance while saved.
 
 So if `time.sleep(5)` is half done when you save and quit, and you come back an hour later, it
 will finish the remaining part — it will neither wake up immediately nor wait any extra.

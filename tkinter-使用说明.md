@@ -1,11 +1,11 @@
-# MPY4OC Tk 使用说明
+# MPY4OC tkinter 使用说明
 
-`tkinter` 已冻结在 MPY 引擎里。装入 MPY CPU 或 APU 的 OC 电脑可直接导入，无需 MPYOS、软盘安装或本机 Tcl/Tk。它实现常用 Tk API 的子集；Java 服务端维护控件、布局和输入，客户端用 OpenGL 与 OC unifont 绘制。
+`tkinter` 内置在 MPY 处理器里：装入 MPY CPU 或 APU 的 OC 电脑可直接 `import tkinter`，无需 MPYOS、软盘安装或本机 Tcl/Tk。它按 CPython `tkinter` 的 API 和语义实现常用的部分；控件、布局和输入由服务端维护，画面由客户端绘制，专用服务器不需要桌面显示环境。
 
 ## 从裸 init.py 启动
 
 1. 用 **OC 一级屏幕 + 原版线** 无序合成 Tk 显示器。
-2. 为 OC 机箱安装 MPY CPU、内存、MPYOS BIOS 和硬盘，供电；将 Tk 显示器接到同一个 OC 网络。Tk 本身不需要 OC 显卡或键盘。
+2. 为 OC 机箱安装 MPY CPU、内存、MPYOS BIOS 和硬盘，供电；将 Tk 显示器接到同一个 OC 网络。tkinter 本身不需要 OC 显卡或键盘。
 3. 在硬盘根目录放下面的 `/init.py`，启动电脑，右键 Tk 显示器。
 
 ```python
@@ -27,7 +27,7 @@ root.mainloop()
 
 没有显示器时 `import tkinter` 仍成功；`Tk()` 抛 `OSError`。`mainloop()` 按游戏 tick 处理信号并让出 VM。长任务应拆成小批次，用 `after(ms, callback)` 续跑；回调里的长循环会延迟同一应用的事件处理。
 
-MPYOS 的 `/bin/tkinter/tkedit.py` 是一个可以实际使用的文本编辑器（见下文“tkedit 编辑器”）。`/bin/tkinter/` 还保留示例 `tkdemo.py`（按钮与输入框）、`tkdesktop.py`（桌面、窗口与任务栏）、`tkttk.py`（ttk 控件）、`tkimage.py`（`tkimage 文件路径` 显示图片，不带参数显示一张生成的渐变）、`tklog.py`（列表日志）、`tklayout.py`、`tkcanvas.py` 和 `tktext.py`（编辑器与只读日志）。`tkdemo.py` 用单块显示器即可；`tklog.py`、`tklayout.py`、`tkcanvas.py` 和 `tktext.py` 的窗口加上标题栏和任务栏要 2×2 拼接的显示器组（见下文“多块拼接与分辨率”），显示器太小时它们直接报错说明。已有 MPYOS 安装可只复制需要的示例；应用程序用普通 `import tkinter`。
+MPYOS 的 `/bin/tkinter/tkedit.py` 是一个可以实际使用的文本编辑器（见下文“tkedit 编辑器”）。`/bin/tkinter/` 还保留示例 `tkdemo.py`（按钮与输入框）、`tkdesktop.py`（桌面、窗口与任务栏）、`tkttk.py`（ttk 控件）、`tkimage.py`（`tkimage 文件路径` 显示图片，不带参数显示一张生成的渐变）、`tklog.py`（列表日志）、`tklayout.py`、`tkcanvas.py` 和 `tktext.py`（编辑器与只读日志）。`tkdemo.py` 用单块显示器即可；`tklog.py`、`tklayout.py`、`tkcanvas.py` 和 `tktext.py` 的窗口加上标题栏和任务栏要 2×2 拼接的显示器组（见下文“多块拼接与分辨率”），显示器太小时它们直接报错说明。应用程序用普通 `import tkinter`。
 
 ## 指定显示器
 
@@ -42,23 +42,23 @@ print(root.winfo_screen())
 
 同一显示器由所有观看者共享控件内容、焦点、光标和选区，最后操作的玩家接管拖选。玩家界面只显示整块桌面，没有标题栏，也没有自己的关闭按钮：按 Esc 关掉自己的界面，程序照常运行。各窗口标题栏上的 × 才向程序发送 `WM_DELETE_WINDOW`，默认销毁那个窗口（程序可用 `root.protocol('WM_DELETE_WINDOW', 函数)` 接管，例如先确认）。程序释放显示器（`destroy()`、命令结束）时只关它自己的窗口；最后一个程序也走了，屏幕空出来，所有观看者的界面一并关闭。`quit()` 退出事件循环，`destroy()` 关掉这个程序的窗口、删掉它的控件和图片；屏幕已被拆除或被其他电脑接管时 `destroy()` 也不会报错，照样清理本地状态。
 
-在 MPYOS 中，每条从 shell 直接运行的命令结束时（正常返回、出错，或 `quit()` 后返回），会销毁它打开的 Tk 窗口（同一块屏上别的程序的窗口不受影响），与 CPython 进程退出时关闭窗口一致。
+在 MPYOS 中，每条从 shell 直接运行的命令结束时（正常返回、出错，或 `quit()` 后返回），会销毁它打开的 tkinter 窗口（同一块屏上别的程序的窗口不受影响），与 CPython 进程退出时关闭窗口一致。
 
-**程序与线程**：在 shell 里运行的每条命令都是一个“程序”，它开的线程（`threading`、`_thread`）、协程（`asyncio`、`micropython.schedule`）、Tk 窗口、`event.listen`/`event.timer` 回调和 `os` 的当前目录都属于它，子线程开的也算。命令结束时，shell 像进程退出那样收尾：先等它的非守护线程跑完（和 CPython 一样；屏幕上会提示，按 Ctrl+C 不再等——这时它的线程收不到 Ctrl+C，留给 shell），再停掉它剩下的线程和协程，关掉它的窗口，删掉它的事件回调。所以 `python 程序.py` 里开的线程不会在程序结束后留在 MPYOS 里继续跑。守护与否和 CPython 一样：新线程默认跟创建它的线程相同（后台命令里直接开的线程算非守护），`_thread.start_new_thread` 开的线程都是守护线程，不会让 shell 等。停止是协作式的：被停止的线程或协程在下一个“等待点”收到 `SystemExit`（`finally` 照常执行），等待点包括 `time.sleep`、`computer.pullSignal`（以及基于它的 `event.pull`、终端读入）、`threading` 的锁和 `join`、Tk 的 `mainloop`/`update`、`asyncio` 事件循环的每一轮。等待点同时是停摆点：等待中的线程不占指令预算，一台电脑的线程全在等时，这一 tick 的 VM 直接跳过（异步 CPU 则让机器睡到最早的到期时刻），有信号、到期或被叫醒才接着跑；停止和 Ctrl+C 都会立即叫醒正在等待的线程。`asyncio` 和 CPython 3.12 一样：事件循环跑在调用 `asyncio.run()` 的线程里（每个线程一个；旧的 `jasyncio` 模块已移除）；程序被停止时 `asyncio.run()` 收到 `SystemExit`，关闭事件循环时像 CPython 那样取消剩下的任务，协程在它停着的 `await` 处收到 `CancelledError`（正在 `await asyncio.sleep(...)` 的也马上收到），收尾完 `SystemExit` 再接着往外抛。`SystemExit` 只给一次，`finally` 里还可以再等待、再 `await` 做收尾；收尾超过 2 秒（或把 `SystemExit` 吞掉接着跑）才会在下一个等待点再收到一次。一直在做纯计算、从不经过等待点的线程停不下来，要等它碰到下一个等待点。
+**程序与线程**：在 shell 里运行的每条命令都是一个“程序”，它开的线程（`threading`、`_thread`）、协程（`asyncio`、`micropython.schedule`）、tkinter 窗口、`event.listen`/`event.timer` 回调和 `os` 的当前目录都属于它，子线程开的也算。命令结束时，shell 像进程退出那样收尾：先等它的非守护线程跑完（和 CPython 一样；屏幕上会提示，按 Ctrl+C 不再等——这时它的线程收不到 Ctrl+C，留给 shell），再停掉它剩下的线程和协程，关掉它的窗口，删掉它的事件回调。所以 `python 程序.py` 里开的线程不会在程序结束后留在 MPYOS 里继续跑。守护与否和 CPython 一样：新线程默认跟创建它的线程相同（后台命令里直接开的线程算非守护），`_thread.start_new_thread` 开的线程都是守护线程，不会让 shell 等。停止是协作式的：被停止的线程或协程在下一个“等待点”收到 `SystemExit`（`finally` 照常执行），等待点包括 `time.sleep`、`computer.pullSignal`（以及基于它的 `event.pull`、终端读入）、`threading` 的锁和 `join`、tkinter 的 `mainloop`/`update`、`asyncio` 事件循环的每一轮。等待点同时是停摆点：等待中的线程不占指令预算，一台电脑的线程全在等时，这一 tick 的 VM 直接跳过（异步 CPU 则让机器睡到最早的到期时刻），有信号、到期或被叫醒才接着跑；停止和 Ctrl+C 都会立即叫醒正在等待的线程。`asyncio` 和 CPython 3.12 一样：事件循环跑在调用 `asyncio.run()` 的线程里（每个线程一个）；程序被停止时 `asyncio.run()` 收到 `SystemExit`，关闭事件循环时像 CPython 那样取消剩下的任务，协程在它停着的 `await` 处收到 `CancelledError`（正在 `await asyncio.sleep(...)` 的也马上收到），收尾完 `SystemExit` 再接着往外抛。`SystemExit` 只给一次，`finally` 里还可以再等待、再 `await` 做收尾；收尾超过 2 秒（或把 `SystemExit` 吞掉接着跑）才会在下一个等待点再收到一次。一直在做纯计算、从不经过等待点的线程停不下来，要等它碰到下一个等待点。
 
-**后台运行**：自带的 14 个 Tk 命令（`tkaemon`、`tkcanvas`、`tkdemo`、`tkdesktop`、`tkedit`、`tkexplorer`、`tkimage`、`tklayout`、`tklog`、`tkprogress`、`tkscroll`、`tktaskmgr`、`tktext`、`tkttk`）默认在后台运行，直接输入 `tkdesktop` 或 `tkedit notes.txt` 就会马上返回提示符，窗口一直开着，直到程序自己结束（关窗口、`destroy()`）。显式加 `&` 也只启动一个后台任务。其他命令可在末尾加 `&` 进入后台；用 `python /bin/tkinter/tkdesktop.py` 直接执行脚本则仍在前台运行。每个程序只管自己的窗口和事件：前台命令结束时不会关掉后台程序的窗口；不指定父窗口创建的控件、`Toplevel()` 落在各自程序的根窗口上；一个程序窗口上的点击、定时器只在这个程序自己的事件循环里执行。后台程序开着窗口时，下一个 `Tk()` 在同一块屏上再开一个窗口。
+**后台运行**：自带的 14 个 tkinter 命令（`tkaemon`、`tkcanvas`、`tkdemo`、`tkdesktop`、`tkedit`、`tkexplorer`、`tkimage`、`tklayout`、`tklog`、`tkprogress`、`tkscroll`、`tktaskmgr`、`tktext`、`tkttk`）默认在后台运行，直接输入 `tkdesktop` 或 `tkedit notes.txt` 就会马上返回提示符，窗口一直开着，直到程序自己结束（关窗口、`destroy()`）。显式加 `&` 也只启动一个后台任务。其他命令可在末尾加 `&` 进入后台；用 `python /bin/tkinter/tkdesktop.py` 直接执行脚本则仍在前台运行。每个程序只管自己的窗口和事件：前台命令结束时不会关掉后台程序的窗口；不指定父窗口创建的控件、`Toplevel()` 落在各自程序的根窗口上；一个程序窗口上的点击、定时器只在这个程序自己的事件循环里执行。后台程序开着窗口时，下一个 `Tk()` 在同一块屏上再开一个窗口。
 
 - `jobs` 列出还在运行的后台命令；`kill 编号`（或 `kill %编号`）停止那个命令：关掉它的窗口，它的线程和协程在各自的下一个等待点结束（`mainloop()` 之后的代码不会再执行）。
 - 后台命令不能读键盘（键盘输入留给 shell，读终端会报错，`event.listen` 的按键回调也收不到），也不能在终端上画全屏界面；它 `print` 的内容和出错信息在下一次出现提示符时一起显示（最多保留最近 256 段，更早的会提示丢了多少），结束时显示 `[编号] done ...`（出错时显示错误）。后台命令再启动后台命令时，`[编号]` 也记在它自己的输出里。
 - 后台命令用启动时的工作目录（`os.getcwd()` 和相对路径也是），之后在 shell 里 `cd` 不影响它；它自己 `cd` 或 `os.chdir` 也只改它自己的。前台命令的 `os.chdir` 同样只在这条命令里有效。
 - 还有后台命令在运行时，`exit`/`reboot` 第一次只提示，再输一次才停掉它们（给它们一秒执行 `finally`）并关机。
-- shell 等待输入时不会取走 Tk 事件（`computer.pullSignal` 在本机有 Tk 窗口时跳过它们，留给 tkinter）。
+- shell 等待输入时不会取走 tkinter 的事件（`computer.pullSignal` 在本机有 tkinter 窗口时跳过它们，留给 tkinter）。
 
 `sh.run_command(name, args)` 和 `sh.spawn(name, args)` 都接受命令名或脚本路径。裸命令名按 `/bin`、`/bin/tkinter`、`/usr/bin`、`/home/bin`、当前工作目录的顺序搜索，每个目录先试原文件名，不存在且未写 `.py` / `.mpy` 时依次补这两个后缀。带 `/` 的路径直接按调用程序的 cwd 解析，例如 `sh.spawn('../apps/viewer.py', ['notes.txt'])`；绝对路径也可用。`sh.cwd` 与本程序的 `os.getcwd()` 保持一致，`os.chdir()` 或 `sh.run_command('cd', ['目录'])` 只改变本程序。`spawn` 的 `cwd=` 可指定子任务起始目录，相对值按调用者 cwd 解析，脚本路径再按子任务 cwd 查找。
 
 `os.environ['PATH']` 是冒号分隔的搜索路径（默认 `/bin:/bin/tkinter:/usr/bin:/home/bin:.`）；`sh.path` 是同一变量的兼容入口，任一入口修改后，命令查找、`which` 和 Tab 都立即使用新值。删除或清空 PATH 会禁用裸文件名搜索，内置命令、`./` 和绝对路径仍可用。`sh.command_path(name)` 返回命中的绝对路径或 `None`，`sh.find_command(name)` 返回源码文本或 `.mpy` 的原始字节。shell 执行脚本时注入 `args`、`tty`、`sh`，以及绝对路径 `__file__` 和 `__name__='__main__'`。嵌套 `run_command` 属于调用者程序，`spawn` 创建独立后台程序。
 
-环境变量接口冻结在 `os` 模块中：`os.getenv(key, default=None)`，以及 `os.environ` 的读写、删除、遍历、`keys/values/items/get/update/setdefault/pop/popitem/clear/copy` 和 `dict(os.environ)`。键和值均为字符串，键区分大小写，空键、含 `=` 的键和 NUL 字符不能写入。环境属于游戏内的 OC 电脑，不读取运行 Minecraft 的 Java/Windows 主机环境；未启动 MPYOS 的裸程序初始环境为空。这里未实现 `putenv/unsetenv/environb`，通过映射修改变量。环境随 VM 存档恢复。
+环境变量接口在 `os` 模块中：`os.getenv(key, default=None)`，以及 `os.environ` 的读写、删除、遍历、`keys/values/items/get/update/setdefault/pop/popitem/clear/copy` 和 `dict(os.environ)`。键和值均为字符串，键区分大小写，空键、含 `=` 的键和 NUL 字符不能写入。环境属于游戏内的 OC 电脑，不读取运行 Minecraft 的 Java/Windows 主机环境；未启动 MPYOS 的裸程序初始环境为空。这里未实现 `putenv/unsetenv/environb`，通过映射修改变量。环境随 VM 存档恢复。
 
 shell 启动前台命令或 `spawn` 时复制调用者环境，程序内部的线程共享该副本；子程序修改不会影响父程序。嵌套 `sh.run_command` 共用调用者环境。后台任务保留启动时的环境，父程序随后修改变量不会影响它；程序退出时待其线程完成清理再释放环境。要设置交互式 shell 的初始 PATH，在 `/init.py` 中调用 `shell.run` 前设置它；Python REPL 中的修改只影响该 REPL 程序及其后续子程序。
 
@@ -73,9 +73,9 @@ job = sh.spawn('viewer', ['notes.txt'])
 
 以上示例放在由 shell 直接执行的脚本里，`viewer` 及其线程可读取 `APP_MODE`，独立运行的其他程序不受影响。
 
-后台生命周期由冻结标准库 `_process` 统一管理，shell 和 `subprocess` 使用同一运行层。Tk 命令通过第一行 `#!/usr/bin/env pythonw` 声明默认后台，不再自己调用 `sh.spawn`。已有系统需更新模组 JAR，从新 LiveCD 更新 `/lib/shell.py`、`/lib/osfs.py`、`/bin/which.py`、`/bin/python.py`、`/bin/python3.py`、`/bin/py.py`、新增 `/bin/pythonw.py` 及 `/bin/tkinter/tk*.py`，然后重启 OC 电脑。
+后台程序由标准库 `_process` 统一管理，shell 和 `subprocess` 使用同一运行层。tkinter 命令通过第一行 `#!/usr/bin/env pythonw` 声明默认后台。
 
-Tk 命令位于 `/bin/tkinter/`，已加入默认 PATH，裸命令名与 Tab 补全保持可用。旧硬盘需更新 `/lib/shell.py` 并迁移原 `/bin/tk*.py`；不要在 `/bin` 留旧副本，否则会先执行旧版本。自定义 PATH 需自行加入新目录。
+tkinter 命令位于 `/bin/tkinter/`，在默认 PATH 里，裸命令名与 Tab 补全可用；自定义 PATH 需自行加入这个目录。
 
 ### 标准程序启动接口
 
@@ -96,11 +96,11 @@ print(result.returncode)
 
 - `Popen(args, cwd=None, env=None)` 立即返回，启动者退出后子程序继续运行；`run` / `call` / `check_call` 等待子程序退出。字符串 `args` 作为单个程序名，多个参数要传列表；不会按 shell 语法拆字符串。
 - `cwd` 相对调用者 cwd，显式脚本路径相对新 cwd；裸命令按子程序 `env['PATH']` 搜索，逐目录尝试原名、`.py`、`.mpy`。已明确写 `.py` / `.mpy` 时不再补后缀；找到文件后编译或运行失败不会改试另一个候选。`env` 不指定时复制父环境，指定时整体替换。参数中的相对文件名保持原样，由程序解析。
-- `python 文件` 前台运行；`pythonw 文件` 后台运行且不能读取终端。两者的文件参数按 cwd 精确解析，不搜索 PATH、不补扩展名。仅大小写敏感的 `.mpy` 后缀加载兼容的 v6 字节码（拒绝 native）；其他文件永远按源码编译，不探测文件头，也不在失败后改用另一种格式。字节码使用 `pythonw` 或 `&` 指定后台运行。Tk 源码命令默认后台，显式 `python /bin/tkinter/tkedit.py` 则忽略第一行后台声明。`pythonw ... &` 仍只创建一个程序。这里将 `pythonw` 定义为后台启动入口；CPython Windows 的同名程序本身只代表无控制台解释器，并不普遍承诺 shell 立即返回。
+- `python 文件` 前台运行；`pythonw 文件` 后台运行且不能读取终端。两者的文件参数按 cwd 精确解析，不搜索 PATH、不补扩展名。仅大小写敏感的 `.mpy` 后缀加载兼容的 v6 字节码（拒绝 native）；其他文件永远按源码编译，不探测文件头，也不在失败后改用另一种格式。字节码使用 `pythonw` 或 `&` 指定后台运行。tkinter 源码命令默认后台，显式 `python /bin/tkinter/tkedit.py` 则忽略第一行后台声明。`pythonw ... &` 仍只创建一个程序。这里将 `pythonw` 定义为后台启动入口；CPython Windows 的同名程序本身只代表无控制台解释器，并不普遍承诺 shell 立即返回。
 - `Popen` 支持 `pid`、`poll()`、`wait(timeout=None)`、`returncode`、`terminate()`、`kill()`、`send_signal(9或15)`、上下文管理器，以及无管道的 `communicate()`。正常退出码 0，`sys.exit(n)` 返回 n，未捕获异常返回 1；终止/kill 的返回码为 -15/-9。`pid` 是 VM 内程序编号，shell 的 `jobs/kill` 使用另一套作业编号，不是主机 PID。
 - `run(..., check=True)` 和 `check_call` 在非零退出时抛 `CalledProcessError`；`wait(timeout=...)` 超时抛 `TimeoutExpired`，保留运行中的子程序；`run/call` 超时会请求停止它。退出清理仍按协作调度执行，可能在后续 tick 完成。文件缺失在创建时抛 `FileNotFoundError`，不会登记一个隐藏任务。
 - 所有子程序共用该 OC 电脑的 VM 和已导入模块，只有程序身份、argv、cwd、环境及所属资源隔离。正常退出等非守护线程，再停止其余任务并清理窗口/回调；独立子程序不属于父程序的线程。`terminate/kill` 都是协作停止，不能强制中断没有等待/轮询点的纯计算循环。
-- 当前没有 stdin/stdout/stderr 管道或重定向、`capture_output`、`shell=True`、原生执行文件、`-c/-m` 和平台专属创建选项；不支持的 subprocess 选项明确抛 `NotImplementedError`。普通子程序继承终端，`pythonw` 使用后台终端视图。`CompletedProcess.stdout/stderr` 为 `None`。旧 `args/argv/sh/tty` 注入仍兼容，但新应用可仅使用标准模块。
+- 当前没有 stdin/stdout/stderr 管道或重定向、`capture_output`、`shell=True`、原生执行文件、`-c/-m` 和平台专属创建选项；不支持的 subprocess 选项明确抛 `NotImplementedError`。普通子程序继承终端，`pythonw` 使用后台终端视图。`CompletedProcess.stdout/stderr` 为 `None`。`args/argv/sh/tty` 的注入仍可用，应用也可以只用标准模块。
 
 也支持完整的 `os.spawn*` 函数族，无需 `sh`：
 
@@ -132,7 +132,7 @@ print(os.waitstatus_to_exitcode(status))
 - `os.getpid()` / `os.getppid()` 返回虚拟程序 PID / 父 PID；交互式 shell 为 0，同程序的线程共享 PID。它们也能查询 shell / subprocess 启动的程序。`os.kill(pid, 0)` 检查身份是否存在，`os.kill(pid, 9或15)` 协作停止该虚拟程序；PID 与 shell 的作业编号不同，不访问主机进程。
 - `os.waitpid(pid, 0)` 等待并领取一次退出状态；`pid=-1` 等待任一直接子程序。`os.WNOHANG` 不等待，尚未结束时返回 `(0, 0)`；没有可等待的子程序或状态已领取时抛 `ChildProcessError`。返回的 status 是 Unix 编码状态，使用 `os.waitstatus_to_exitcode(status)` 转换；它与 `P_WAIT` 直接返回的退出码不同。
 - `waitpid` 在此仅收集本程序用 `os.spawn*` 启动的子程序，`subprocess` 的等待仍使用 `Popen.wait()`。未领取的退出记录只保留父 PID 和状态，支持存档恢复；父程序结束时清除其记录，仍运行的子程序转为父 PID 0，之后自动回收。根 shell 仍存活时，调用者需领取退出状态，避免一直累积记录。
-- 不支持进程组、`P_OVERLAY`、`P_DETACH` 或其他信号。`kill(9)` 与 `kill(15)` 都需要程序到达等待/轮询点；没有主机进程隔离，也不能强制打断纯计算循环。新增接口在模组 JAR 内，升级 JAR 后重启 OC 电脑生效（已有标准程序运行层的硬盘无需为本次新增接口复制脚本）。
+- 不支持进程组、`P_OVERLAY`、`P_DETACH` 或其他信号。`kill(9)` 与 `kill(15)` 都需要程序到达等待/轮询点；没有主机进程隔离，也不能强制打断纯计算循环。
 
 参考：[Python subprocess](https://docs.python.org/3/library/subprocess.html)、[Python os.spawn](https://docs.python.org/3/library/os.html#os.spawnl)、[Windows pythonw](https://docs.python.org/3/using/windows.html)。
 
@@ -153,7 +153,7 @@ print(os.waitstatus_to_exitcode(status))
 - File + / Folder + 新建空文件或文件夹，Rename 重命名，Delete 确认后永久删除文件或空文件夹。已有同名目标不会被覆盖；非空目录不会递归删除。挂载点不可重命名或删除，只读目录禁用修改按钮。
 - 快捷键：文件列表中 Enter 打开、Backspace 上级、F2 重命名、Delete 删除；F5 刷新、Ctrl+L 选中地址栏。磁盘满、路径失效或磁盘断开时显示错误；重新接回磁盘后可以 Refresh。
 
-首版没有复制/剪切/粘贴、递归删除、拖放或文件类型关联设置。界面文字为英文。升级服务端与客户端 JAR 后将新 LiveCD 的 `/bin/tkinter/tkexplorer.py` 复制到已有硬盘，并重启 OC 电脑以载入 Tk 的更新。
+没有复制/剪切/粘贴、递归删除、拖放或文件类型关联设置。界面文字为英文。
 
 ## 终端中断
 
@@ -162,8 +162,6 @@ print(os.waitstatus_to_exitcode(status))
 中断交给当前前台程序的主执行线程；嵌套的前台子程序优先，后台程序及其子程序不会抢终端中断。同程序的工作线程不会代收。异常可以用 `except KeyboardInterrupt` 捕获，`finally` 正常运行；一次按键只投递一次，长按重复事件不会反复打断清理。未捕获时前台程序返回 130，并协作停止所属线程。REPL 显示 `KeyboardInterrupt` 后继续接受输入。
 
 Ctrl+Alt+C 仍然是 Python 异常，不是强杀：被用户代码捕获后可以继续运行，长时间 Java/组件调用要等返回，`machine.disable_irq()` 期间延迟到恢复 IRQ 后检查。待处理中断随 VM 存档保存，程序结束时清除。Tk 编辑控件内的 Ctrl+C 仍用于复制；这两个中断快捷键来自 OC 终端键盘。
-
-升级模组后需要关闭并重新启动 OC 电脑，让新冻结模块生效；只读档会继续执行存档内的旧代码。已安装到硬盘的系统还需更新 `/bin/python.py`、`/bin/python3.py`、`/bin/py.py`，才能获得 REPL 中断后继续输入的处理。
 
 ## tktaskmgr：程序与 ops 监视器
 
@@ -175,7 +173,6 @@ Ctrl+Alt+C 仍然是 Python 异常，不是强杀：被用户代码捕获后可�
 - `ops/s` 是两次采样间指令增量除以 `computer.uptime()` 的增量。`Share %` 是同一时段本程序 ops / 整台 VM ops，表示指令执行份额，**不是服务器真实 CPU 使用率或 TPS 耗时**。任务管理器自身的刷新消耗也计入。
 - PID 0 的 Shell / system 行包含根执行流和未归属独立程序的线程。Active 表示程序尚存活，包含等待中的程序；Stopping 表示已请求停止；Finishing 表示正在收尾。
 - 首次采样显示 `--`，之后显示速率。采样期间退出程序的指令仍计入 VM 总量，因此当前行的份额之和可能小于 100%。累计数随存档恢复；退出程序的 VM 计数表项被清理，历史总量只保留整数，不保留线程或应用对象。
-- 更新 JAR 并重启 OC 电脑；已有 MPYOS 硬盘从新 LiveCD 复制 `/bin/tkinter/tktaskmgr.py`。本次新增统计接口在冻结模块里，已有标准程序运行层的硬盘无需更新其他系统脚本。旧格式存档可以读取，但使用新增统计功能应重启电脑以载入新的冻结模块。
 
 脚本也可读取诊断快照（MPYOS 扩展，并非 CPython 标准 API）：
 
@@ -200,13 +197,13 @@ for process in data['processes']:
 
 所选 CPU 每秒读取一次，其他 CPU 每次最多检查 4 个，轮转更新。CPU userdata 保持复用；新建、拆除或重组 CPU 后点 `Rescan` 更新 CPU 清单。每 5 秒发现组件变化，断线后清空旧数据并重试，重新连接后重新计数；没有 AE 网络时窗口保留，显示连接说明。只读监视，不请求或取消合成。
 
-数据来自当前依赖 [OpenComputers 1.12.64-GTNH 的 NetworkControl](https://github.com/GTNewHorizons/OpenComputers/blob/1.12.64-GTNH/src/main/scala/li/cil/oc/integration/appeng/NetworkControl.scala)：`getCpus`、CPU 的 `isBusy/activeItems/pendingItems/storedItems/finalOutput`。进度照 AE 自己的算法（`CraftingCPUCluster.prepareStepCount`：剩余量为 ACTIVE 与 PENDING 清单数量之和，起点取任务开始时的这个和，合并进来的任务把新增量加到起点上，产物送回网络时扣减）：OC 的 `activeItems`/`pendingItems` 用的是同一个 `getModernListOfItem`，所以剩余量 = 两张清单的数量之和，起点 = 首次观测到的和，剩余量上升时起点加上增量，界面用 **~百分比 seen** 标记从开始观测起的进度。OC 没有暴露 AE 的 `getStartItemCount`，中途打开时只能从打开那一刻算起。`finalOutput` 只用来显示合成目标，它要求 CPU 多方块中有 Crafting Monitor；它的数量是“最终产物尚未交付的数量”，只在成品送回网络时才减少（单件产物整个任务里一直是 1），不能当进度用，这是改用清单计算的原因。切换 CPU、重新扫描、观测到空闲/错误时重新计数；Idle 无法区分完成或取消。清单读不到时使用不定量忙碌条，显示 API 返回的原因。
+数据来自当前依赖 [OpenComputers 1.12.64-GTNH 的 NetworkControl](https://github.com/GTNewHorizons/OpenComputers/blob/1.12.64-GTNH/src/main/scala/li/cil/oc/integration/appeng/NetworkControl.scala)：`getCpus`、CPU 的 `isBusy/activeItems/pendingItems/storedItems/finalOutput`。进度照 AE 自己的算法（`CraftingCPUCluster.prepareStepCount`：剩余量为 ACTIVE 与 PENDING 清单数量之和，起点取任务开始时的这个和，合并进来的任务把新增量加到起点上，产物送回网络时扣减）：OC 的 `activeItems`/`pendingItems` 用的是同一个 `getModernListOfItem`，所以剩余量 = 两张清单的数量之和，起点 = 首次观测到的和，剩余量上升时起点加上增量，界面用 **~百分比 seen** 标记从开始观测起的进度。OC 没有暴露 AE 的 `getStartItemCount`，中途打开时只能从打开那一刻算起。`finalOutput` 只用来显示合成目标，它要求 CPU 多方块中有 Crafting Monitor；它的数量是“最终产物尚未交付的数量”，只在成品送回网络时才减少（单件产物整个任务里一直是 1），不能当进度用。切换 CPU、重新扫描、观测到空闲/错误时重新计数；Idle 无法区分完成或取消。清单读不到时使用不定量忙碌条，显示 API 返回的原因。
 
-已有系统从新 LiveCD 复制 `/bin/tkinter/tkaemon.py`、`/lib/aemon.py`，并更新模组 JAR。`python /bin/tkinter/tkaemon.py` 可前台运行。
+`python /bin/tkinter/tkaemon.py` 可前台运行。
 
 ## 原生物品与流体图标（MPY4OC 扩展）
 
-`tk.ItemIcon` 与 `tk.FluidIcon` 是本模组扩展，供任意 Tk 程序使用；客户端绘制游戏本身的物品图标、Forge 流体材质及染色，GUI 和方块表面共用绘制路径。
+`tk.ItemIcon` 与 `tk.FluidIcon` 是本模组扩展，供任意 tkinter 程序使用；客户端绘制游戏本身的物品图标、Forge 流体材质及染色，GUI 和方块表面共用绘制路径。
 
 ```python
 import tkinter as tk
@@ -412,7 +409,7 @@ ttk.LabeledScale(root, from_=0, to=10).pack(fill='x')   # 数值标签跟着滑�
 - 尺寸照 Tk 的算法：ttk 每个窗格先按请求的大小排，多出或不够的部分按 `weight` 分（余数从前往后各给 1），最后一个窗格占到底；拖动或 `sashpos` 移分隔条时推开相邻的分隔条，之后各窗格按新大小请求。ttk 分隔条宽度取主题的 `Sash` 样式（default 5 像素，clam 6 像素）。经典的 `stretch` 窗格按各自当前大小的比例分多出（或少掉）的空间，不小于 `minsize`；`sash_place` 移分隔条时会设窗格的 `width`/`height`（同 Tk）。
 - 玩家：拖分隔条（经典的也可拖把手）改窗格大小；鼠标停在分隔条上时它亮成蓝色（default 主题的分隔条本来是看不见的空隙）。经典的 `opaqueresize=0` 也直接移动，不画代理线。
 - `ttk.LabeledScale(master, variable=None, from_=0, to=10, compound='top')` 照 CPython：标签显示当前值并跟着滑块；`value` 读写变量，超出范围时改回上一个有效值。
-- 另外两处随之改成 Tk 的做法：`update_idletasks()` 会运行 `after_idle` 排的回调（主题切换后的重画也在其中），`after()` 的定时器仍要等 `update()`/`mainloop()`；ttk Scale 不会把变量改成夹在范围内的值（只是显示时夹住），`label['text'] = 5` 之后 `cget('text')` 返回 5 而不是 `'5'`。
+- 另外两处也照 Tk 的做法：`update_idletasks()` 会运行 `after_idle` 排的回调（主题切换后的重画也在其中），`after()` 的定时器仍要等 `update()`/`mainloop()`；ttk Scale 不会把变量改成夹在范围内的值（只是显示时夹住），`label['text'] = 5` 之后 `cget('text')` 返回 5 而不是 `'5'`。
 
 ## 对话框：messagebox、simpledialog、filedialog
 
@@ -427,7 +424,7 @@ path = filedialog.askopenfilename(title='Open', filetypes=[('Text', '*.txt'), ('
 - 外观照 Tk 8.6 在 X11 上的样子：消息框是图标、消息、详细说明和一行按钮，默认按钮拿着键盘（Return 按下它），关闭框等于取消项；文件对话框上面是“Directory:”（点开是上级目录的菜单）和 Up 按钮，中间是文件夹（带 `/`）和文件的列表，下面是“File name:”、“Files of type:”和 Open/Save、Cancel。双击文件夹进入，双击文件选中；名字里写文件夹会进去，写 `*.py` 这样的模式会过滤；打开不存在的文件、保存时覆盖已有文件会照 Tk 弹出提示；`defaultextension` 会补在没有扩展名的名字后面。文件来自 `os` 模块的文件系统（MPYOS 装好的）；没有文件系统时文件对话框报 `RuntimeError`。
 - 对话框是模态的（照 Tk）：它是父窗口的 transient 窗口（没有任务栏按钮，总在父窗口上面，跟着父窗口最小化和还原），居中在父窗口上；它拿着本程序的 grab，期间本程序其他窗口里的点击和按键都没有作用（点一下会把对话框提到前面），窗口的边框（拖动、关闭）仍然可用；别的程序不受影响。对话框关掉后 grab 和键盘回到原处（同 Tk 的 RestoreFocusGrab），所以对话框里再弹的消息框关掉后，原对话框仍是模态的。
 - 标准对话框按显示器可用尺寸约束窗口；文件对话框的目录和文件类型菜单随空间伸缩，单块显示器上也能完整看到 Open/Save、Cancel 和 Up。
-- 新增的基础方法：`wait_window`、`wait_variable`、`wait_visibility`（窗口立刻显示，不用等）、`grab_set`/`grab_set_global`/`grab_release`/`grab_current`/`grab_status`、`transient(master)`（真正生效，见上）、`winfo_viewable`、`iconname`、`bell`（显示器没有铃声，什么也不做）、`winfo_vrootwidth` 等；`update_idletasks()` 运行 `after_idle` 的回调；经典 Button 的 `default`、Label 等的 `justify`、Message 的 `aspect`、Listbox/Entry 的 `exportselection` 只记录；`Toplevel(class_=...)` 设 `winfo_class`；补齐了 CPython `tkinter.constants` 里的常量（`YES`、`NO`、`SEL_FIRST` 等）。
+- 相关的基础方法：`wait_window`、`wait_variable`、`wait_visibility`（窗口立刻显示，不用等）、`grab_set`/`grab_set_global`/`grab_release`/`grab_current`/`grab_status`、`transient(master)`（真正生效，见上）、`winfo_viewable`、`iconname`、`bell`（显示器没有铃声，什么也不做）、`winfo_vrootwidth` 等；`update_idletasks()` 运行 `after_idle` 的回调；经典 Button 的 `default`、Label 等的 `justify`、Message 的 `aspect`、Listbox/Entry 的 `exportselection` 只记录；`Toplevel(class_=...)` 设 `winfo_class`；CPython `tkinter.constants` 里的常量（`YES`、`NO`、`SEL_FIRST` 等）都有。
 - 和 Tk 的差别：Esc 关的是显示器界面，不会取消对话框（用 Cancel 或关闭框）；`bind('<Escape>', ...)` 可以写，只有 `event_generate('<Escape>')` 会触发它。消息框的图标是带颜色的字母方块（i、?、!、x），不是 Tk 的位图；字体只有一种；文件列表不显示以 `.` 开头的名字（同 Tk 的默认），没有“显示隐藏文件”的开关；`SaveFileDialog` 问覆盖时用的是 `messagebox.askyesno`。
 
 ## Canvas 滚动
@@ -557,7 +554,7 @@ Text 始终保留末尾换行；空控件 `get('1.0', 'end')` 返回 `\n`。获�
 
 ## tkedit 编辑器
 
-在 MPYOS shell 里运行 `tkedit [文件]`（文件可以是相对路径，不存在时保存后才创建），编辑器在这台电脑用的 Tk 显示器上开一个最大化的窗口（⧠ 还原成显示器四分之三大小），对话框开在编辑器窗口中间。tkedit 总是在后台运行（同 `tkedit [文件] &`）：提示符马上回来，编辑器一直开着，再开一个会在同一块屏上再开一个窗口（见上文“指定显示器”中的后台运行）；以前的 `-w` 开关仍接受，不起作用。
+在 MPYOS shell 里运行 `tkedit [文件]`（文件可以是相对路径，不存在时保存后才创建），编辑器在这台电脑用的 Tk 显示器上开一个最大化的窗口（⧠ 还原成显示器四分之三大小），对话框开在编辑器窗口中间。tkedit 总是在后台运行（同 `tkedit [文件] &`）：提示符马上回来，编辑器一直开着，再开一个会在同一块屏上再开一个窗口（见上文“指定显示器”中的后台运行）。
 
 - **工具栏**：`New`、`Open`、`Save`、`Save as`、`Find`、`Wrap`（按词 → 按字 → 不折行轮换，不折行时出现横向滚动条）。界面文字都是英文。
 - **快捷键**：Ctrl+S 保存、Ctrl+Shift+S 另存为、Ctrl+O 打开、Ctrl+N 新建、Ctrl+Q 退出、Ctrl+F 查找、F3 / Shift+F3 下一个 / 上一个、Ctrl+H 替换、Ctrl+G 跳到行；Ctrl+A 全选，Ctrl+C / X / V 复制、剪切、粘贴（系统剪贴板）。Esc 关闭的是显示器界面，编辑器本身仍在运行。
@@ -583,27 +580,12 @@ Text 始终保留末尾换行；空控件 `get('1.0', 'end')` 返回 `\n`。获�
 
 Python 回调、变量和定时器随 VM 快照保存；Java 控件树、布局、输入状态和回调 ID 随显示器 NBT 保存。要恢复交互，两份状态必须来自同一个一致的世界存档。仅复制显示器 NBT 不会复制运行它的 Python 程序。另一台电脑接管屏幕会清除旧树。
 
-本次冻结不强制冷启动：VM 快照嵌入已加载模块的字节码，恢复后继续使用其中的 tkinter；旧开发版磁盘模块的文件名不同也不影响恢复。已验证旧路径模块、按钮回调和变量联合恢复，以及保存时尚未导入 tkinter、恢复后首次从冻结库导入的情况。这只覆盖当前 `_tk` 宿主接口兼容的版本，不能保证未来任意版本都兼容。
+VM 快照嵌入已加载模块的字节码，恢复后继续使用其中的 tkinter。专用服务器保存重启后保留计数与输入内容，按钮、事件绑定和变量联动继续工作，不会重新执行 init。快照的兼容只覆盖 `_tk` 宿主接口相同的版本，不保证跨任意版本。
 
-真实 OC 机箱也已验证：只含 `init.py` 的硬盘通过 BIOS 启动 Tk；整个专用服务器保存重启后保留计数与输入内容，按钮、事件绑定和变量联动继续工作，没有重新执行 init。
+`import tkinter` 加载内置库，硬盘上的 `/lib/tkinter.py` 不会覆盖它。若要让已经运行的应用使用新版本的内置库，需关闭并重新启动该 OC 电脑；仅重开玩家 GUI 或保存重载不会替换快照里的旧库。
 
-冷启动后的普通 `import tkinter` 优先加载内置库；遗留 `/lib/tkinter.py` 不会覆盖内置版本，无需为本次升级删除它。若要让已经运行的应用使用新 Python 库，需关闭并重新启动该 OC 电脑；仅重开玩家 GUI 或保存重载不会替换快照里的旧库。
+服务器与客户端的模组版本要一致：显示器协议不匹配时不能使用 Tk GUI；客户端没有 Tk 显示器这个方块时（v0.0.1p6-beta 及更早）无法进入装有本模组的服务器（FML 同步方块注册表时拒绝），与是否使用 tkinter 无关。服务器和所有玩家需要一起更新。
 
-树 NBT 当前为版本 6（另存窗口和图片属于哪个程序），读取版本 1～6。几个程序共用一块屏（第 23 步）以前的存档，读档后显示器上的旧窗口不再保留（桌面清空），当时正在运行的 Tk 程序的调用报 “Tk window is no longer attached to this display”，重新运行即可。网络通道为 `mpy4oc_tk15`，服务器与客户端需要一致的 Tk 协议；不匹配时不能使用 Tk GUI。另外，Tk 显示器是新注册的方块：没有它的旧客户端（v0.0.1p6-beta 及更早）**完全无法进入**装有本版本的服务器（FML 同步方块注册表时以 “Fatally missing blocks and items” 拒绝），与是否使用 Tk 无关。服务器和所有玩家需要一起更新。不要用旧构建继续写入新控件存档。
+## 许可
 
-## 开发与宿主边界
-
-唯一的 Python 源码是 [`stdlib/tkinter.py`](https://github.com/reobf/MPY4OC/blob/master/stdlib/tkinter.py)，冻结数据由 Java 生成器写入 `StdLibData.java`。MPYOS 只分发示例，不再携带另一份 tkinter。
-
-```powershell
-.\gradlew.bat genStdlib --offline --console=plain
-.\gradlew.bat build --offline --console=plain
-```
-
-离线构建需要已有 Gradle 依赖缓存。正常构建不自动重新生成冻结数据；修改 Python 源码后先生成再构建，`FrozenStdlibTest` 会检查逐字节一致性和生成可重复性。构建与测试不需要 WSL 或外部 mpy-cross；两个原生 Tk 对照数据生成脚本仅用于刷新布局/Text 测试夹具，运行这些可选脚本时才需要本机 CPython/Tk。
-
-`MpyArchitecture` 注入私有模块 `_tk`：`screens()` 枚举可达显示器，`call(address, operation, token, ...)` 经 OC 组件调用发送操作，`poll()` 从信号队列取 Tk 事件。组件方法 `tk` 是非 direct 回调，异步 MPY CPU 的调用也会回到服务端主线程。宿主注册名 `_tk.call/_tk.screens/_tk.poll` 与快照中的函数引用绑定；修改名称或参数时必须同时处理旧快照。
-
-OC 的 `Machine.onMessage` 会为 `computer.signal` 自动插入发送节点地址。因此显示器发送的消息数据以 `事件名, token, ...` 开头，Python 收到的信号才是 `事件名, address, token, ...`；组件不要重复发送 address。模拟机器的测试也必须保留这一层转换。
-
-本实现不调用 AWT/Swing/Tcl 进行服务端渲染。服务端输出显示列表及增量变化，客户端 GL 绘制 GUI/表面，因而专用服务器无需桌面显示环境。Tk 参考资料的许可见 [`docs/licenses`](https://github.com/reobf/MPY4OC/tree/master/docs/licenses) 及 jar 中 `META-INF/LICENSE-Tk.txt`；字体由 OpenComputers 提供。
+Tk 参考资料的许可见 [`docs/licenses`](https://github.com/reobf/MPY4OC/tree/master/docs/licenses) 及 jar 中 `META-INF/LICENSE-Tk.txt`；字体由 OpenComputers 提供。

@@ -150,8 +150,6 @@ CPython. A few notes:
 - An event loop with nothing to do (waiting for a timer, or for another thread to hand it
   work) **stands still** and spends no instruction; `call_soon_threadsafe` /
   `run_coroutine_threadsafe` wake it.
-- **The old `jasyncio` module is gone**: `import jasyncio` raises `ImportError`; rename it
-  to `asyncio`.
 
 `threading` is CPython 3.12's as well: `Thread` (named `Thread-N (target)`, daemon status
 inherited, `join(timeout)`), `Lock` / `RLock` / `Condition` / `Event` / `Semaphore` /
@@ -617,11 +615,10 @@ while computer.uptime() < deadline:
     time.sleep(0.05)
 ```
 
-### The compilation backend is transparent to you
+### Compilation is transparent to you
 
-Source code has to be compiled to `.mpy` before it can run. There are two compilers (the
-built-in pure-Java one and the bundled mpy-cross), switchable under **Mods → mpy4oc →
-Config**, so this choice does not affect how you write Python, only "who does the compiling".
+Source code is compiled to `.mpy` on the computer before it runs. The compiler is built into
+the mod: there is nothing to install, and it does not affect how you write Python.
 
 ### Two kinds of CPU: synchronous vs asynchronous
 

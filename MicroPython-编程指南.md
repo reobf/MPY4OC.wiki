@@ -120,8 +120,6 @@ CPython 来,代码照 CPython 的写法写就行。几点说明:
   MPYOS 的 `requests` / `socket`。
 - 事件循环没事可做时(等定时器,或等别的线程交活)就**停摆**,一条指令也不花;
   `call_soon_threadsafe` / `run_coroutine_threadsafe` 会把它叫醒。
-- **旧的 `jasyncio` 模块已移除**,`import jasyncio` 会报 `ImportError`——把名字改成
-  `asyncio` 即可。
 
 `threading` 也是 CPython 3.12 的:`Thread`(`Thread-N (目标函数名)` 命名、守护属性继承、
 `join(timeout)`)、`Lock` / `RLock` / `Condition` / `Event` / `Semaphore` /
@@ -543,11 +541,10 @@ while computer.uptime() < deadline:
     time.sleep(0.05)
 ```
 
-### 编译后端对你是透明的
+### 编译对你是透明的
 
-源码要先编译成 `.mpy` 才能跑,编译器有两个(内置纯 Java 的、附带的 mpy-cross),
-可以在 **Mods → mpy4oc → Config** 里切换,所以这个选择不影响你怎么写 Python,
-只影响"谁来编译"。
+源码在电脑上自动编译成 `.mpy` 再运行。编译器内置在模组里,不需要安装任何东西,
+也不影响你怎么写 Python。
 
 ### 两种 CPU:同步 vs 异步
 

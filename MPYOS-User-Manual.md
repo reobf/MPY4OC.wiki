@@ -243,29 +243,12 @@ One-shot giant allocations like `[0] * 10**9` or `bytes(10**9)` are rejected **b
 
 Open **Mods → mpy4oc → Config**. Changes take effect immediately — no restart, and no hand-editing config files.
 
-### Compiler backend (CompilerBackend)
-
-Python source has to be compiled to `.mpy` bytecode before it can run. There are two compilers to choose from; the **default is `java`**:
-
-| Value | Description |
-|---|---|
-| `java` (default) | The built-in pure-Java compiler. Needs no native binaries, **works on any platform**, and compiles inside the game process |
-| `binary` | The bundled `mpy-cross` executable, invoked as a subprocess |
-
-**Both produce the same bytecode** — compared byte for byte against MicroPython's official test suite (749/749
-identical), so switching backends won't change how your scripts behave. It only changes who does the compiling.
-
-A few implementation trade-offs, so they don't confuse you:
-
-- **The binary is always extracted** to `mpy_binary/`, whichever backend is selected. You might switch to
-  `binary` at any moment, and unpacking it only at that point would be too late.
-- **You can play without a usable binary.** mpy-cross only ships x64 builds for Windows and Linux; on any other
-  platform (macOS, ARM, ...) extraction fails, and the mod starts normally and falls back to the `java` backend.
-- **Only a missing backend triggers the fallback.** If you select `binary` and this machine has no usable
-  mpy-cross, the log warns once and switches to the Java backend. But **compile failures do not fall back** — if the
-  selected compiler ran fine and simply rejected your code, that is a real error and you get it verbatim. Doing otherwise
-  would let the other backend "rescue" a genuine syntax error, which just hides where the problem is.
-
 ### SFTP port (SFTP_Port)
 
 `0` = pick a free port automatically, `-1` = disable SFTP, anything else = that specific port (default 2222).
+
+### Tk display surfaces (Tk_Surface_Enabled, Tk_Surface_Distance)
+
+Whether a Tk display's picture is drawn on the block faces (on by default; disabling it on a server also stops the surface
+synchronization, the GUI stays available), and how far away that picture is visible, 32 blocks by default (8 to 64). The
+client's and the server's settings apply each on their own side.

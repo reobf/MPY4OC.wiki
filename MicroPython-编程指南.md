@@ -57,7 +57,6 @@ list/dict/set/tuple、函数/闭包/类/继承/装饰器、生成器(`yield`/`se
 ### 没有的
 
 - **`frozenset`、`memoryview`**(没有实现的必要)。
-- 标准 `open` / `input`(文件访问走 `os` 或 `component`,见下)。
 - 网络、抢占式线程、双曲/特殊数学函数。
 
 ### 新增的内建 / 类型
@@ -308,6 +307,35 @@ os.path.dirname(p) / basename(p) / split(p) / splitext(p) / abspath(p)
 空目录。这样挡住了 OC 底层 `remove` 的递归删除——想递归删是 shell `rm` 的事,不是 `os` 的。
 
 `os.urandom` / `os.uname` 仍是原来的(来自冻结模块),没被覆盖。
+
+### 读写文件:内建 `open()`,以及 `input()`
+
+标准的 `open()` 也在,用法和 CPython 一样,路径同样按 `os` 的工作目录和 `/mnt/<盘名>/` 挂载点解析:
+
+```python
+with open('/home/notes.txt', 'w', encoding='utf-8') as f:
+    f.write('第一行\n')
+with open('/home/notes.txt') as f:          # 文本模式,UTF-8
+    for line in f:
+        print(line.rstrip())
+with open('/home/photo.png', 'rb') as f:   # 二进制模式
+    data = f.read()
+```
+
+- 模式是 `r`、`w`、`a`,各自可以加 `b`。`+`(读写)和 `x`(独占新建)不支持,会抛
+  `io.UnsupportedOperation`。
+- 文本模式只有 UTF-8(`encoding` 不写或写 `utf-8`);`errors` 支持 `strict`、`ignore`、
+  `replace`;`newline` 的几种写法和 CPython 一致:默认读入时把 `\r\n` 和 `\r` 都当成
+  `\n`,写出时不改。
+- 有 `read` / `readline` / `readlines` / 按行迭代、`write` / `writelines`、`seek` / `tell`
+  (文本模式只能回到 `tell()` 给出的位置)、`close` 和 `with`。写入直接落到磁盘,不用
+  `flush()`。
+- 没有 `__del__`:不用的文件要 `close()`(或者用 `with`)。程序结束时它没关的文件会一并关掉。
+- `io.open` 就是同一个函数;`io.StringIO`、`io.BytesIO` 也有。
+
+`input(prompt)` 从终端读一行,和 CPython 一样回车结束、返回值不含换行:Ctrl+D 抛
+`EOFError`,Ctrl+C 抛 `KeyboardInterrupt`。后台任务(用 `&` 启动的)不能读终端,调用它
+会抛 `OSError`。
 
 ### 联网:`requests` / `urllib` / `socket`
 

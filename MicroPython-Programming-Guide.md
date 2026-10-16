@@ -75,7 +75,6 @@ Three key differences to keep in mind up front:
 ### Not available
 
 - **`frozenset`, `memoryview`** (no need to implement them).
-- Standard `open` / `input` (file access goes through `os` or `component`, see below).
 - Networking, preemptive threads, hyperbolic/special math functions.
 
 ### Added built-ins / types
@@ -358,6 +357,38 @@ from deleting recursively — recursive deletion is the shell `rm`'s job, not `o
 
 `os.urandom` / `os.uname` are still the originals (from the frozen module) and have not been
 overridden.
+
+### Reading and writing files: the built-in `open()`, and `input()`
+
+The standard `open()` is there too and works as in CPython; paths resolve against `os`'s
+working directory and the `/mnt/<disk name>/` mount points just the same:
+
+```python
+with open('/home/notes.txt', 'w', encoding='utf-8') as f:
+    f.write('first line\n')
+with open('/home/notes.txt') as f:          # text mode, UTF-8
+    for line in f:
+        print(line.rstrip())
+with open('/home/photo.png', 'rb') as f:   # binary mode
+    data = f.read()
+```
+
+- The modes are `r`, `w` and `a`, each optionally with `b`. `+` (read and write) and `x`
+  (exclusive creation) are not supported and raise `io.UnsupportedOperation`.
+- Text mode is UTF-8 only (leave `encoding` out or pass `utf-8`); `errors` accepts `strict`,
+  `ignore` and `replace`; the `newline` values mean what they mean in CPython: by default
+  `\r\n` and `\r` are read as `\n`, and nothing is translated on writing.
+- Available: `read` / `readline` / `readlines` / iteration by line, `write` / `writelines`,
+  `seek` / `tell` (in text mode only back to a position `tell()` gave you), `close` and
+  `with`. Writes go straight to the disk; there is no need to `flush()`.
+- There is no `__del__`: `close()` files you no longer need (or use `with`). Files a
+  program leaves open are closed when the program ends.
+- `io.open` is the same function; `io.StringIO` and `io.BytesIO` exist as well.
+
+`input(prompt)` reads one line from the terminal, as in CPython: Return ends it and the
+newline is not part of the result; Ctrl+D raises `EOFError` and Ctrl+C raises
+`KeyboardInterrupt`. A background job (started with `&`) cannot read the terminal, and the
+call raises `OSError`.
 
 ### Networking: `requests` / `urllib` / `socket`
 

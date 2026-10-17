@@ -86,19 +86,71 @@ Three key differences to keep in mind up front:
   `ba[0]=90`, slicing, `del ba[i]`, `append`/`extend`/`pop`/`clear`/`copy`/`decode`/`hex`;
   `== ` can compare across types with `bytes`.
 
-### Available standard library modules (26)
+### Available standard library modules
 
 ```
-_thread   asyncio   binascii  cmath        collections  deflate   functools  gc       hashlib
-heapq     io        json      machine      math         micropython  os     pickle   random
-re        struct    subprocess  sys        threading    time      tkinter    traceback
+_thread    argparse   asyncio    binascii   cmath      collections csv       datetime
+deflate    fnmatch    functools  gc         glob       hashlib    heapq      io
+itertools  json       logging    machine    math       micropython operator  os
+pathlib    pickle     PIL        posixpath  queue      random     re         shutil
+statistics struct     subprocess sys        threading  time       tkinter    traceback
 ```
 
-Most modules behave the same as standard MicroPython. `re` is more capable than the
-official tiny-re (it supports `{n,m}` quantifiers and `groups()`/`span()`/`start()`/
-`end()`). **`functools`** provides `reduce`/`partial`/`lru_cache` (with `cache_info`/
+Most modules provide common MicroPython interfaces. **`functools`** provides
+`reduce`/`partial`/`lru_cache` (with `cache_info`/
 `cache_clear`)/`wraps`/`cmp_to_key`. **`os`** has a complete filesystem under mpyos (see
 the "Working with files" section).
+
+**`queue`, `csv`, `operator` and `statistics`** are available without installation.
+`re` supports `findall/finditer/split/fullmatch/subn`, common flags, named groups
+and replacement callbacks. `min/max` accept generators and `key/default`;
+`all/any` short-circuit. Custom iterators and files are consumed on demand, with
+their Python instructions included in the ops budget. These are practical subsets;
+see [Common standard library guide](Common-Standard-Library) for examples, snapshot
+behavior and unsupported APIs.
+
+**File utilities**: `pathlib/fnmatch/glob/shutil` and frozen `posixpath` use
+the virtual filesystem. `Path` objects work with `open()` and `os`; relative
+paths use the program cwd. Recursive globbing, streaming copies, cross-disk
+moves and snapshot restore are supported. Existing disks need the `/lib` update
+described under "Upgrading an existing disk" in the README, then an OC reboot. See the
+[common library guide](Common-Standard-Library) for permissions, links, Path
+dictionary keys and other compatibility limits.
+
+**`PIL`** is a frozen Pillow-compatible subset: `Image`, `ImageTk`, `ImageDraw`,
+`ImageColor`, `ImageOps`, `ImageEnhance`, `ImageFilter`, `ImageChops`, `ImageStat` and
+`ImageFont`. It handles L/RGB/RGBA images, crop/resize, drawing, filters, statistics,
+text and in-place Tk image updates without installing Pillow. Pixel buffers and font
+bytes count towards VM memory and survive snapshots; paths use standard `open()` and the MPYOS cwd.
+Limits: 524288 pixels per image, 1024 per side, 1 MiB per encoded file; VM memory limits
+may be lower. Fonts use Java's headless renderer with no extra Java library; default
+fonts and TTF/OTF loading are supported, but metrics and glyph edges can differ from
+Pillow/FreeType. Animation, metadata and advanced modes are not implemented.
+Curve edges and filter/resampling rounding may also differ from Pillow. See the
+[PIL guide](PIL-Guide) for the complete scope and examples.
+
+**`json`** supports `loads`/`dumps` and the file interfaces `load`/`dump`. Parsing,
+output formatting and error locations match CPython.
+`JSONDecodeError` exposes `msg`, `doc`, `pos`, `lineno` and `colno`. Options include
+`indent`, `separators`, `sort_keys`, `ensure_ascii`, `skipkeys`, `allow_nan`,
+`check_circular`, and decoding's `strict`. The `default`, `object_hook` and
+`object_pairs_hook` callbacks are supported; the last preserves duplicate keys and
+their order. Custom `cls` encoders/decoders and `parse_float`/`parse_int`/`parse_constant`
+callbacks are unsupported and raise `TypeError`. Byte input is decoded as UTF-8.
+Nesting is limited to 256 levels; deeper input raises `RecursionError`.
+`dump` builds the full output string before writing; it is not streaming.
+
+**`io.StringIO` / `io.BytesIO`** provide reading, writing, line iteration, `seek`,
+`tell`, `truncate`, `getvalue` and context managers. Appends accumulate in chunks.
+`BytesIO` supports offsets relative to the current position or end; `StringIO`
+accepts only zero offsets for these relative seeks. **`random`** is a deterministic
+xorshift64 generator whose state is saved with the VM snapshot. It is not CPython's
+Mersenne Twister and is not a cryptographic generator.
+
+**`logging`, `datetime`, `argparse`, `itertools` and `collections.Counter/defaultdict`** are
+frozen as well and survive snapshots; log and help output follow the current MPYOS job.
+`datetime`'s civil time defaults to UTC, independent of `time`'s uptime clock. See the
+[common standard library guide](Common-Standard-Library) for scope and examples.
 
 **`_thread`** is MicroPython's low-level thread interface (`start_new_thread` /
 `allocate_lock` / `LockType` / `get_ident` / `exit` / `stack_size`), which makes it easy to

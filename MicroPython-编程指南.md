@@ -68,18 +68,56 @@ list/dict/set/tuple、函数/闭包/类/继承/装饰器、生成器(`yield`/`se
   切片、`del ba[i]`、`append`/`extend`/`pop`/`clear`/`copy`/`decode`/`hex`;`== ` 能和 `bytes`
   跨类型比较。
 
-### 可用的标准库模块(26 个)
+### 可用的标准库模块
 
 ```
-_thread   asyncio   binascii  cmath        collections  deflate   functools  gc       hashlib
-heapq     io        json      machine      math         micropython  os     pickle   random
-re        struct    subprocess  sys        threading    time      tkinter    traceback
+_thread    argparse   asyncio    binascii   cmath      collections csv       datetime
+deflate    fnmatch    functools  gc         glob       hashlib    heapq      io
+itertools  json       logging    machine    math       micropython operator  os
+pathlib    pickle     PIL        posixpath  queue      random     re         shutil
+statistics struct     subprocess sys        threading  time       tkinter    traceback
 ```
 
-多数模块和标准 MicroPython 行为一致。`re` 比官方 tiny-re 更强(支持 `{n,m}` 量词、
-`groups()`/`span()`/`start()`/`end()`)。**`functools`** 提供 `reduce`/`partial`/`lru_cache`
+多数模块提供标准 MicroPython 的常用接口。**`functools`** 提供 `reduce`/`partial`/`lru_cache`
 (带 `cache_info`/`cache_clear`)/`wraps`/`cmp_to_key`。**`os`** 在 mpyos 下有完整文件系统
 (见「操作文件」一节)。
+
+**`queue`、`csv`、`operator`、`statistics`** 可直接 import；`re` 支持
+`findall/finditer/split/fullmatch/subn`、常用 flags、命名组、替换回调。
+`min/max` 支持生成器和 `key/default`，`all/any` 按需短路；自定义迭代器和文件
+逐项读取，相关 Python 指令计入 ops，不会在循环开始前提前读完整个文件。
+队列阻塞和存档、CSV 文件示例、各模块未支持的接口见 [常用标准库](常用标准库)。
+
+**文件操作**：`pathlib/fnmatch/glob/shutil` 和冻结的 `posixpath`。
+`Path` 可直接传给 `open()` 和 `os` 文件接口；路径使用进程 cwd 和 OC 挂载盘。
+支持递归通配符、流式复制、跨盘移动和存档恢复。已有硬盘按 README 的
+「升级已有硬盘」更新 `/lib` 后重启；权限、符号链接、Path 字典键等边界见
+[常用标准库](常用标准库)。
+
+**`PIL`** 提供冻结的 Pillow 子集：`Image`、`ImageTk`、`ImageDraw`、`ImageColor`、
+`ImageOps`、`ImageEnhance`、`ImageFilter`、`ImageChops`、`ImageStat`、`ImageFont`。
+支持 L/RGB/RGBA 内存图片、裁剪缩放、绘图、滤镜、统计、文字及 Tk 图片原地更新。
+无需安装 Pillow；像素缓冲和字体字节计入 VM 内存并随存档恢复，文件路径走标准 `open()`。
+每张最多 524288 像素、每边最多 1024、编码文件最多 1 MiB。字体采用 Java 无头引擎，
+无需额外 Java 库，支持默认字体和 TTF/OTF，字距和边缘允许与 Pillow 不同；动画、元数据和
+高级模式暂不支持。完整范围和示例见 [PIL 使用说明](PIL-使用说明)。
+
+**`json`** 支持 `loads`/`dumps` 和文件接口 `load`/`dump`。解析、输出格式和错误位置
+与 CPython 相同；`JSONDecodeError` 提供 `msg`、`doc`、`pos`、`lineno`、`colno`。
+可用选项包括 `indent`、`separators`、`sort_keys`、`ensure_ascii`、`skipkeys`、`allow_nan`、
+`check_circular` 和解码的 `strict`；支持 `default`、`object_hook`、`object_pairs_hook`
+回调，后者保留重复键和原始顺序。`cls` 自定义编码器/解码器、`parse_float`、`parse_int`、
+`parse_constant` 暂不支持，会抛 `TypeError`；字节输入按 UTF-8 解码。嵌套深度
+限制为 256，超限抛 `RecursionError`。`dump` 会先生成完整字符串再写入，不是流式编码。
+
+**`io.StringIO` / `io.BytesIO`** 支持读写、行迭代、`seek`、`tell`、`truncate`、`getvalue`
+和 `with`。尾部连续写入按分片缓存；`BytesIO` 支持相对当前位置或末尾的偏移，`StringIO`
+的相对定位只接受零偏移。**`random`** 是确定性的 xorshift64 生成器，状态随 VM 存档恢复；
+它不是 CPython 的 Mersenne Twister，也不用于密码学。
+
+**`logging`、`datetime`、`argparse`、`itertools` 和 `collections.Counter/defaultdict`** 也在冻结库里，
+支持存档恢复；日志和帮助输出跟随 MPYOS 当前任务。`datetime` 的民用时间默认 UTC，
+和 `time` 的 uptime 计时无关。范围和示例见 [常用标准库](常用标准库)。
 
 **`_thread`** 是 MicroPython 那套低层线程接口(`start_new_thread` / `allocate_lock` /
 `LockType` / `get_ident` / `exit` / `stack_size`),方便你把现成的 MicroPython 代码搬进来。
@@ -645,7 +683,3 @@ while running:
 
 gpu.set(1, 2, "bye")
 ```
-
-
-
-

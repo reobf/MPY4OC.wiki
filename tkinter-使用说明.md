@@ -140,6 +140,8 @@ print(os.waitstatus_to_exitcode(status))
 
 ## tkexplorer：文件浏览器
 
+![tkexplorer 显示 /home](images/tk-explorer.png)
+
 运行 `tkexplorer [目录或文件]`，默认后台打开，省略参数时浏览当前工作目录。传入文件则打开其父目录并选中它；浏览不会改变 shell 的 cwd。
 
 文件名前显示 16×16 像素图标：文件夹为经典黄色文件袋，`.py` / `.pyw` 为蓝黄蛇形图标，`.lua` 为带 Lua 字样的蓝色图标，其他文件为折角文档。扩展名不区分大小写；每个窗口复用四张 PhotoImage，刷新与翻页不重复分配图像。
@@ -260,6 +262,8 @@ MPYOS 的 `/bin/tkinter/tkdesktop.py` 是一个示例：它自己的窗口上有
 
 ## 多块拼接与分辨率
 
+![画布横跨 2×2 拼接的 Tk 显示器](images/tk-joined-display.png)
+
 同一平面、朝向相同的 Tk 显示器可以用扳手拼成一块大屏，最大 8×8 块。OC、GregTech（矿辞 `craftingToolWrench`：扳手和充着电的 LV/MV/HV 电动扳手；工具箱选中扳手格时也算）以及 BuildCraft、AE2、EnderIO、CoFH、IC2 等向 OC 登记过的扳手都可以用。GT 的锤子、锯等其他工具（包括 GT++ 与 Detrav 的工具）不算扳手。
 
 - **拼接**：手持扳手右键显示器正面靠近某条边的位置（离边 30% 以内），把相邻那块显示器（或它所在的组）并进来。必须拼成矩形：先把 A、B 拼成 AB，C、D 拼成 CD，再在 AB 下边缘点一下，得到 2×2。被点的那一组保留自己的程序、组件地址和画面；被并入的组的程序被断开、画面清空，组件对电脑隐藏。
@@ -342,6 +346,8 @@ c.bind('<<ComboboxSelected>>', lambda e: print(c.get()))
 
 ## Treeview
 
+![展开了文件夹的 ttk Treeview](images/tk-treeview.png)
+
 ```python
 tree = ttk.Treeview(root, columns=('size',), height=6)
 tree.heading('#0', text='Name')
@@ -361,6 +367,8 @@ tree.bind('<<TreeviewSelect>>', lambda e: print(tree.selection()))
 - `tag_bind(标签, 事件, 函数)`：事件发生在带这个标签的行上时调用（先于控件自己的绑定）。
 
 ## 菜单：Menu、Menubutton、OptionMenu
+
+![菜单栏和级联子菜单](images/tk-menus.png)
 
 ```python
 menubar = tk.Menu(root)
@@ -463,6 +471,8 @@ bar.step(10)          # 加 10；定量模式按 maximum 取模（到 100 回到
 
 ## ttk
 
+![clam 主题下的 ttk 控件](images/tk-ttk-themes.png)
+
 ```python
 import tkinter as tk
 from tkinter import ttk            # import tkinter.ttk、from tkinter.ttk import * 也可以
@@ -493,6 +503,8 @@ ttk.Frame(root, padding='3 3 12 12')
 MPYOS 的 `/bin/tkinter/tkttk.py` 是一个示例，用 Notebook 分成四页：`Widgets` 页有 ttk 按钮（单击计数，双击显示在顶部）、复选/单选、带变量跟踪的 Scale 和 Progressbar、分隔线和一个带 Sizegrip 的窗口；`Borders` 页有六种 relief、ttk 和经典两种 Labelframe，以及可以用方向键移动圆点的 Canvas（`takefocus=1`）；`Inputs` 页有只读 Combobox、Spinbox、只能输入数字的 Entry、显示成 `*` 的 Entry 和切换主题的下拉框；`Tree` 页是带滚动条的文件夹 Treeview，点 Size 标题按大小排序。窗口标题跟着 `<<NotebookTabChanged>>` 变；单块显示器放得下。
 
 ## 图片
+
+![从 PNG 数据创建的 PhotoImage，带透明](images/tk-photoimage.png)
 
 ```python
 cat = tk.PhotoImage(file='/home/cat.jpg', fit=(200, 150))   # 读电脑硬盘上的文件，缩到 200x150 框内
@@ -554,6 +566,8 @@ Text 始终保留末尾换行；空控件 `get('1.0', 'end')` 返回 `\n`。获�
 
 ## tkedit 编辑器
 
+![用 tkedit 编辑 notes.txt](images/tk-tkedit.png)
+
 在 MPYOS shell 里运行 `tkedit [文件]`（文件可以是相对路径，不存在时保存后才创建），编辑器在这台电脑用的 Tk 显示器上开一个最大化的窗口（⧠ 还原成显示器四分之三大小），对话框开在编辑器窗口中间。tkedit 总是在后台运行（同 `tkedit [文件] &`）：提示符马上回来，编辑器一直开着，再开一个会在同一块屏上再开一个窗口（见上文“指定显示器”中的后台运行）。
 
 - **工具栏**：`New`、`Open`、`Save`、`Save as`、`Find`、`Wrap`（按词 → 按字 → 不折行轮换，不折行时出现横向滚动条）。界面文字都是英文。
@@ -564,6 +578,8 @@ Text 始终保留末尾换行；空控件 `get('1.0', 'end')` 返回 `\n`。获�
 - **文件**：按 UTF-8 纯文本读写。不是 UTF-8、含制表符和换行以外的控制字符、超过 Text 的上限（262143 字、512 KB 或 20000 行）的文件不能打开，正在编辑的内容、光标和选区都保持不变。保存已有的文件时先写到同目录的 `文件名.tkedit-tmp` 再改名覆盖，磁盘满之类的失败不会把原文件弄成空的。换行：大多数行是 CRLF 的文件保存时写回 CRLF，否则用 LF；文件里混用了两种换行（或有单独的 CR）时，打开时在状态栏提示保存后会统一。支持 Ctrl+Z 撤销、Ctrl+Y / Ctrl+Shift+Z 重做；打开另一份文档会清空旧历史。暂不提供语法高亮。
 
 ## 输入、世界表面与限制
+
+![Tk 显示器在方块表面上显示 tkedit](images/tk-world-surface.png)
 
 - GUI 支持鼠标点击/拖选/滚轮、方向键、Home/End、Ctrl+A/C/X/V 等；中键粘贴系统剪贴板。没有 IME，中文可通过剪贴板输入；AltGr（Windows）与 Option（macOS）组合出的字符可直接键入。Text 中 Tab 插入制表符，Ctrl+Tab / Shift+Tab 切换焦点。
 - 每次粘贴最多 4 KiB UTF-8，截断处不会拆 Unicode 码点；控制字符（Text 中的换行和制表符除外）会被滤掉，超出控件预算时只插入放得下的部分。复制 Text 选区最多 512 KiB。

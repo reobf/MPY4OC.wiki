@@ -238,6 +238,7 @@ except ValueError as e:     # bad arguments
 
 One-shot giant allocations like `[0] * 10**9` or `bytes(10**9)` are rejected **before** the allocation happens, raising
 `MemoryError`. The limit scales with your RAM. This exists so a single statement can't eat all of memory.
+Loops and comprehensions such as `for i in range(10**12)` produce one value at a time and are not affected; calls that handle every element at once, such as `list(range(10**9))` or `sum(range(10**9))`, are still refused.
 
 ## 11. Settings (changeable in-game)
 

@@ -140,6 +140,8 @@ Any player can open the GUI and watch; only the players the computer holding the
 
 ## tkexplorer: the file browser
 
+![tkexplorer showing /home](images/tk-explorer.png)
+
 Run `tkexplorer [directory or file]`; it opens in the background by default and browses the current working directory when the argument is left out. Given a file, it opens the parent directory with that file selected; browsing does not change the shell's cwd.
 
 A 16×16-pixel icon precedes each name: folders are the classic yellow folder, `.py` / `.pyw` the blue-and-yellow snake, `.lua` a blue icon with the Lua lettering, other files a dog-eared document. Extensions are matched regardless of case; each window reuses four PhotoImages, so refreshing and paging allocate no new images.
@@ -260,6 +262,8 @@ MPYOS's `/bin/tkinter/tkdesktop.py` is an example: its own window has buttons th
 
 ## Joining displays and resolution
 
+![A canvas spanning a 2×2 group of Tk displays](images/tk-joined-display.png)
+
 Tk displays in the same plane facing the same way can be joined into one large screen with a wrench, up to 8×8 blocks. Wrenches from OC, GregTech (ore dictionary `craftingToolWrench`: the wrench and charged LV/MV/HV electric wrenches; a toolbox with the wrench slot selected counts too) and those registered with OC by BuildCraft, AE2, EnderIO, CoFH, IC2 and others all work. Other GT tools such as hammers and saws (including GT++ and Detrav tools) are not wrenches.
 
 - **Joining**: with a wrench in hand, right-click the front of a display near one of its edges (within 30% of the edge) to merge the neighbouring display (or the group it belongs to). The result must be a rectangle: join A and B into AB, C and D into CD, then click the bottom edge of AB to get 2×2. The group clicked keeps its programs, component address and picture; the programs of the merged group are disconnected, its picture cleared and its component hidden from computers.
@@ -342,6 +346,8 @@ c.bind('<<ComboboxSelected>>', lambda e: print(c.get()))
 
 ## Treeview
 
+![A ttk Treeview with an open folder](images/tk-treeview.png)
+
 ```python
 tree = ttk.Treeview(root, columns=('size',), height=6)
 tree.heading('#0', text='Name')
@@ -361,6 +367,8 @@ tree.bind('<<TreeviewSelect>>', lambda e: print(tree.selection()))
 - `tag_bind(tag, event, function)`: called when the event happens on a row with that tag (before the widget's own binding).
 
 ## Menus: Menu, Menubutton, OptionMenu
+
+![A menu bar with a cascading submenu](images/tk-menus.png)
 
 ```python
 menubar = tk.Menu(root)
@@ -463,6 +471,8 @@ bar.step(10)          # add 10; determinate mode wraps at maximum (back to 0 at 
 
 ## ttk
 
+![ttk widgets in the clam theme](images/tk-ttk-themes.png)
+
 ```python
 import tkinter as tk
 from tkinter import ttk            # import tkinter.ttk and from tkinter.ttk import * work too
@@ -493,6 +503,8 @@ ttk.Frame(root, padding='3 3 12 12')
 MPYOS's `/bin/tkinter/tkttk.py` is an example, a Notebook with four pages: `Widgets` has ttk buttons (counting single clicks, showing double-clicks at the top), check/radio buttons, a Scale and a Progressbar with variable tracing, separators and a window with a Sizegrip; `Borders` has the six reliefs, a ttk and a classic Labelframe, and a Canvas (`takefocus=1`) with a dot moved by the arrow keys; `Inputs` has a read-only Combobox, a Spinbox, a digits-only Entry, an Entry shown as `*` and a drop-down that switches themes; `Tree` is a folder Treeview with a scrollbar, sorted by size when the Size heading is clicked. The window title follows `<<NotebookTabChanged>>`, and it fits a single display.
 
 ## Images
+
+![PhotoImages from PNG data, with transparency](images/tk-photoimage.png)
 
 ```python
 cat = tk.PhotoImage(file='/home/cat.jpg', fit=(200, 150))   # read a file from the computer's disk, shrunk into a 200x150 box
@@ -554,6 +566,8 @@ Compatibility and limits:
 
 ## The tkedit editor
 
+![tkedit editing notes.txt](images/tk-tkedit.png)
+
 Run `tkedit [file]` in the MPYOS shell (the file may be a relative path; a missing one is created on save). The editor opens a maximized window on the Tk display this computer uses (⧠ restores it to three quarters of the display), and dialogs open in the middle of the editor window. tkedit always runs in the background (the same as `tkedit [file] &`): the prompt returns at once, the editor stays open, and opening another one opens another window on the same display (see "running in the background" under "Choosing a display" above).
 
 - **Toolbar**: `New`, `Open`, `Save`, `Save as`, `Find`, `Wrap` (cycling word → character → none; without wrapping a horizontal scrollbar appears). All interface text is English.
@@ -564,6 +578,8 @@ Run `tkedit [file]` in the MPYOS shell (the file may be a relative path; a missi
 - **Files**: read and written as UTF-8 plain text. A file that is not UTF-8, contains control characters other than tabs and newlines, or exceeds the Text limits (262143 characters, 512 KB or 20000 lines) cannot be opened, and the content being edited, the cursor and the selection stay as they were. Saving an existing file writes `name.tkedit-tmp` in the same directory first and then renames it over the original, so a failure such as a full disk never leaves the original empty. Line endings: a file whose lines are mostly CRLF is written back with CRLF, otherwise LF; when a file mixes the two (or has lone CRs), the status bar notes on opening that saving will unify them. Ctrl+Z undoes, Ctrl+Y / Ctrl+Shift+Z redoes; opening another document clears the old history. There is no syntax highlighting for now.
 
 ## Input, world surfaces and limits
+
+![A Tk display showing tkedit on its block face](images/tk-world-surface.png)
 
 - The GUI supports mouse clicks/drag selection/wheel, the arrow keys, Home/End, Ctrl+A/C/X/V and so on; the middle button pastes the system clipboard. There is no IME; Chinese can be entered through the clipboard, and characters produced with AltGr (Windows) or Option (macOS) can be typed directly. In a Text, Tab inserts a tab and Ctrl+Tab / Shift+Tab move the focus.
 - A paste is at most 4 KiB of UTF-8, never cut inside a Unicode code point; control characters (except newlines and tabs in a Text) are filtered out, and beyond a widget's budget only what fits is inserted. Copying a Text selection is at most 512 KiB.
